@@ -177,6 +177,10 @@ jobs:
         if: env.BUILD == 'true'
         run: make test-nginx-ingress
 
+      - name: Test backup
+        if: env.BUILD == 'true'
+        run: make test-backup
+
       # The images just built must not have pending Debian security updates;
       # otherwise a stale apt layer was reused and publishing would ship it.
       - name: Check for pending security updates
@@ -461,7 +465,7 @@ jobs:
       # referenced by a kept tag.
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
-          packages: debian-fips-base,debian-fips-go,debian-fips-node,debian-fipsbase-bun,debian-fips-python,debian-fips-dotnet,debian-fips-java,debian-fips-nginx-ingress
+          packages: debian-fips-base,debian-fips-go,debian-fips-node,debian-fipsbase-bun,debian-fips-python,debian-fips-dotnet,debian-fips-java,debian-fips-nginx-ingress,debian-fipsbase-backup
           keep-n-tagged: 40
           exclude-tags: latest,latest-dev,latest-pqc,latest-pqc-dev
           delete-untagged: true

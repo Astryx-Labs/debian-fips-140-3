@@ -5,8 +5,8 @@
 #
 # Checks the Debian base digest, Node.js (same major), npm (same major), Go
 # (same minor), Bun, .NET (same channel), the Bouncy Castle TLS/util jars
-# (same minor) and the NGINX Ingress Controller (same major, with the NGINX
-# version that release builds with) against upstream, computes checksums from the official release
+# (same minor), the NGINX Ingress Controller (same major, with the NGINX
+# version that release builds with) and rclone (backup image) against upstream, computes checksums from the official release
 # files, and rewrites docker-bake.hcl and the Dockerfiles. Prints a Markdown
 # list of changes (also written to summary-file when given).
 #
@@ -164,6 +164,22 @@ if [ "${latest%%.*}" = "${current%%.*}" ] && [ "$current" != "$latest" ]; then
     replace_version "$current_nginx" "$latest_nginx" docker-bake.hcl images/nginx-ingress/Dockerfile
   fi
   changes+=("NGINX Ingress Controller $current → $latest (NGINX $current_nginx → $latest_nginx)")
+fi
+
+# --- rclone (backup image) ---------------------------------------------------
+# Checksums from the release's SHA256SUMS; COPYING is pinned too.
+current="$(bake_var RCLONE_VERSION)"
+latest="$(curl -fsSL https://api.github.com/repos/rclone/rclone/releases/latest | jq -r .tag_name | sed 's/^v//')"
+if [ -n "$latest" ] && [ "$latest" != null ] && [ "$current" != "$latest" ]; then
+  sums="$(curl -fsSL "https://github.com/rclone/rclone/releases/download/v$latest/SHA256SUMS")"
+  replace_version "$current" "$latest" docker-bake.hcl images/backup/Dockerfile
+  for arch in amd64 arm64; do
+    set_checksum images/backup/Dockerfile "$latest-$arch" \
+      "$(echo "$sums" | awk -v f="rclone-v$latest-linux-$arch.zip" '$2 == f {print $1}')"
+  done
+  set_checksum images/backup/Dockerfile "$latest" \
+    "$(sha256_of "https://raw.githubusercontent.com/rclone/rclone/v$latest/COPYING")"
+  changes+=("rclone $current → $latest")
 fi
 
 if [ "${#changes[@]}" -eq 0 ]; then

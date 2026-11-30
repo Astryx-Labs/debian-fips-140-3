@@ -111,6 +111,16 @@ variable "PYTHON_VERSION" {
   default = "3.13"
 }
 
+# rclone release binary for the backup image (update-pins bumps it), and the
+# PostgreSQL client major from Debian, which must match the servers it dumps.
+variable "RCLONE_VERSION" {
+  default = "1.76.0"
+}
+
+variable "POSTGRES_MAJOR" {
+  default = "17"
+}
+
 variable "FLAVORS" {
   default = ["", "-pqc"]
 }
@@ -198,13 +208,13 @@ function "base_args" {
 
 # Published images.
 group "default" {
-  targets = ["base", "go", "node", "bun", "python", "dotnet", "java", "nginx-ingress"]
+  targets = ["base", "go", "node", "bun", "python", "dotnet", "java", "nginx-ingress", "backup"]
 }
 
 # Distroless variants plus busybox and the openssl CLI, for running tests/.
 # Built and loaded in CI, never pushed.
 group "test" {
-  targets = ["base-test", "node-test", "bun-test", "python-test", "dotnet-test", "java-test", "nginx-ingress-test"]
+  targets = ["base-test", "node-test", "bun-test", "python-test", "dotnet-test", "java-test", "nginx-ingress-test", "backup-test"]
 }
 
 # ---------------------------------------------------------------------------
@@ -524,4 +534,49 @@ target "nginx-ingress-test" {
   tags       = ["debian-fips-nginx-ingress:test${flavor}"]
   cache-from = cache_from("nginx-ingress${flavor}-test")
   cache-to   = cache_to("nginx-ingress${flavor}-test")
+}
+
+# ---------------------------------------------------------------------------
+# backup: rclone, age and the PostgreSQL client with a shell, for backup
+# CronJobs. Published as debian-fipsbase-backup: age and rclone use their own
+# non-validated crypto. One variant (it has a shell already), both flavors.
+# See images/backup/Dockerfile.
+# ---------------------------------------------------------------------------
+
+target "backup" {
+  name = "backup${flavor}"
+  matrix = {
+    flavor = FLAVORS
+  }
+  context    = "."
+  dockerfile = "images/backup/Dockerfile"
+  target     = "runtime"
+  contexts   = base_contexts(flavor)
+  args = merge(base_args(), {
+    RCLONE_RELEASE = RCLONE_VERSION
+    POSTGRES_MAJOR = POSTGRES_MAJOR
+  })
+  tags       = tags("debian-fipsbase-backup", RCLONE_VERSION, flavor)
+  output     = output("debian-fipsbase-backup")
+  attest     = attest()
+  cache-from = cache_from("backup${flavor}")
+  cache-to   = cache_to("backup${flavor}")
+}
+
+target "backup-test" {
+  name = "backup${flavor}-test"
+  matrix = {
+    flavor = FLAVORS
+  }
+  context    = "."
+  dockerfile = "images/backup/Dockerfile"
+  target     = "test"
+  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  args = merge(base_args(), {
+    RCLONE_RELEASE = RCLONE_VERSION
+    POSTGRES_MAJOR = POSTGRES_MAJOR
+  })
+  tags       = ["debian-fipsbase-backup:test${flavor}"]
+  cache-from = cache_from("backup${flavor}-test")
+  cache-to   = cache_to("backup${flavor}-test")
 }

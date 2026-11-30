@@ -37,6 +37,7 @@ attestation and a cosign signature.
 | `debian-fips-go` | Go 1.27 toolchain | Go Cryptographic Module v1.0.0 | Validated, [#5247](https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5247) |
 | `debian-fips-nginx-ingress` | F5 NGINX Ingress Controller 5.6 (NGINX OSS 1.31) | NGINX: OpenSSL FIPS provider (from the base); controller: Go Cryptographic Module | as base / #5247 |
 | `debian-fipsbase-bun` | Bun | **None for Bun's own crypto** (BoringSSL, not validated) | n/a |
+| `debian-fipsbase-backup` | rclone, age, PostgreSQL 17 client, bash | **None for age or rclone** (Go, not validated); `pg_dump`/`psql` use the base's OpenSSL FIPS provider | n/a / as base |
 
 All images are published for `linux/amd64` and `linux/arm64` at
 `ghcr.io/worlddrknss/<image>`.
@@ -70,6 +71,7 @@ Approximate sizes (linux/arm64):
 | base | 16 MB | 108 MB |
 | python | 44 MB | 158 MB |
 | bun | 95 MB | 187 MB |
+| backup | 126 MB (has a shell; no `-dev` variant) | n/a |
 | node | 142 MB | 257 MB |
 | dotnet | 176 MB | 818 MB (SDK) |
 | java | 229 MB | 420 MB (JDK) |
@@ -178,6 +180,7 @@ of both provider versions.
 | go | Binaries build with `GOFIPS140`, run in FIPS mode and reject MD5 on the distroless base. |
 | nginx-ingress | NGINX runs on the system OpenSSL; the controller is built with `GOFIPS140`; every shipped module loads. Client TLS negotiates AES-256 and refuses AES-128-only clients; backend TLS refuses an AES-128-only upstream (502). On `-pqc`: hybrid `X25519MLKEM768`. NGINX binds port 80 as UID 101 with privileged ports restricted. |
 | bun | `node` runs Bun in Node.js compatibility mode, and `#!/usr/bin/env node` launchers work (including distroless). Documents the boundary: `bun` still computes MD5 (see [bun](#bun)). |
+| backup | bash (also `/bin/sh`, with `pipefail`), coreutils, gzip, age (encrypt/decrypt round trip), rclone and the PostgreSQL client tools of one major version; `GODEBUG` is cleared (see [backup](#backup)). |
 | all distroless | No shell; runs as 65532. No setuid/setgid files, no world-writable paths, no `/etc/shadow`. |
 | all images | [Dockle](scripts/dockle-images.sh) (CIS Docker Benchmark): any WARN or FATAL finding on a distroless image fails the build. |
 
@@ -361,6 +364,24 @@ As in the official Bun images, `node` is a symlink to Bun (Node.js compatibility
 distroless variant includes `/usr/bin/env`, so npm packages' `#!/usr/bin/env node` launchers
 (`node_modules/.bin/prisma`, for example) run unchanged.
 
+### backup
+
+Published as `debian-fipsbase-backup` (tags `latest`, `latest-pqc`, `<rclone version>[-pqc]`;
+no `-dev` variant) for backup jobs: dump Postgres, encrypt with age, copy with rclone. It is
+assembled from Debian packages onto the distroless base, runs as `nonroot` by default, and has
+no package manager, but it **has a shell on purpose**, so it isn't in the distroless no-shell
+check.
+
+- `age` and the PostgreSQL client (`postgresql-client-<POSTGRES_MAJOR>`, 17 by default; match
+  your server's major) come from Debian and update through apt. `pg_dump`, `pg_dumpall`,
+  `pg_restore`, `psql` and `pg_isready` are linked into `/usr/local/bin`; Debian's Perl
+  `pg_wrapper` isn't included.
+- `rclone` is the upstream release binary, pinned by checksum (Debian's is years behind).
+- **Not a FIPS runtime for age or rclone.** age uses X25519, ChaCha20-Poly1305 and scrypt, which
+  aren't FIPS approved, and Go's `fips140=only` mode refuses age's X25519, so this image clears
+  `GODEBUG`. rclone isn't built with `GOFIPS140`. libpq (TLS, SCRAM) still uses the base's
+  OpenSSL FIPS provider.
+
 ## Building and testing
 
 ```sh
@@ -390,8 +411,8 @@ distroless image plus busybox and the `openssl` CLI.
   land within a day.
 - [update-pins.yml](.github/workflows/update-pins.yml) opens (or updates) one pull request weekly
   when a pinned upstream release has a newer version (Debian digest, Node.js, npm, Go, Bun, .NET,
-  Bouncy Castle TLS, NGINX Ingress Controller with its NGINX version), and build.yml merges it
-  once lint and both architecture builds pass, then publishes from main. A controller release
+  Bouncy Castle TLS, NGINX Ingress Controller with its NGINX version, rclone), and build.yml
+  merges it once lint and both architecture builds pass, then publishes from main. A controller release
   whose template patch no longer applies fails the build and stays open. **The OpenSSL FIPS
   provider and `bc-fips` versions are never changed automatically**, since only certified
   versions belong there. Python and OpenJDK update through apt.
@@ -413,5 +434,5 @@ changes, and [docs/compliance.md](docs/compliance.md) for the NIST and CJIS cont
 The build configuration in this repository is licensed under the [Apache License 2.0](LICENSE).
 The images contain third-party software under its own licenses: each Debian package's terms are
 in `/usr/share/doc/<package>/copyright`, the OpenSSL FIPS provider's in
-`/usr/share/doc/openssl-fips-provider/`, and Node.js, Bun, .NET and Bouncy Castle ship their
+`/usr/share/doc/openssl-fips-provider/`, and Node.js, Bun, rclone, .NET and Bouncy Castle ship their
 license files alongside their binaries.

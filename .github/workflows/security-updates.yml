@@ -48,6 +48,9 @@ jobs:
       # every release on Trivy: fixable HIGH/CRITICAL (scripts/trivy-fixable.sh).
       # Scan the tags they pull, so a finding that would block them rebuilds
       # the images here first, even when apt's security check sees nothing.
+      # debian-fipsbase-backup has no -dev variant for the apt check above
+      # (its PostgreSQL client packages aren't in the base), so Trivy is what
+      # catches a Debian fix for it.
       - name: Look for fixable HIGH/CRITICAL findings (Trivy, the apps' release gate)
         id: trivy
         run: |
@@ -55,7 +58,8 @@ jobs:
           found=""
           for ref in debian-fipsbase-bun:latest-pqc debian-fipsbase-bun:latest-pqc-dev \
                      debian-fips-base:latest debian-fips-node:latest debian-fips-python:latest \
-                     debian-fips-dotnet:latest debian-fips-java:latest debian-fips-nginx-ingress:latest; do
+                     debian-fips-dotnet:latest debian-fips-java:latest debian-fips-nginx-ingress:latest \
+                     debian-fipsbase-backup:latest-pqc; do
             image="ghcr.io/$owner/$ref"
             docker buildx imagetools inspect "$image" >/dev/null 2>&1 || { echo "$image: not published"; continue; }
             hits="$(scripts/trivy-fixable.sh "$image" | paste -sd',' -)"
