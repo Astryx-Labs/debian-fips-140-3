@@ -1,4 +1,4 @@
-IMAGES  := base go node bun python dotnet java nginx-ingress
+IMAGES  := base go node bun python dotnet java nginx-ingress backup
 FLAVORS := "" -pqc
 
 HADOLINT     := hadolint/hadolint:v2.15.1
@@ -58,6 +58,14 @@ test-dotnet:
 test-java:
 	$(call suite,debian-fips-java,/tests/base.sh && /tests/java.sh)
 
+# One variant (it has a shell), tested through its :test image in both flavors.
+test-backup:
+	@for f in $(FLAVORS); do \
+	  ref="debian-fipsbase-backup:test$$f"; \
+	  echo "== $$ref"; \
+	  $(TEST_RUN) "$$ref" sh -c '/tests/base.sh && /tests/backup.sh' || exit 1; \
+	done
+
 # Privileged ports are restricted as in Kubernetes (Docker allows them by
 # default), so binding port 80 exercises NGINX's cap_net_bind_service.
 test-nginx-ingress:
@@ -70,7 +78,8 @@ test-nginx-ingress:
 	done
 
 # The published distroless images must have no shell and run as nonroot
-# (UID 65532; the ingress controller keeps upstream's UID 101).
+# (UID 65532; the ingress controller keeps upstream's UID 101). The backup
+# image has a shell on purpose, so it isn't listed.
 distroless:
 	@for image in debian-fips-base debian-fips-node debian-fipsbase-bun debian-fips-python debian-fips-dotnet debian-fips-java debian-fips-nginx-ingress; do \
 	  expected=65532:65532; \
@@ -87,7 +96,7 @@ distroless:
 
 lint:
 	$(DOCKER_RUN) $(HADOLINT) hadolint images/*/Dockerfile
-	$(DOCKER_RUN) $(SHELLCHECK) tests/*.sh scripts/*.sh images/rootfs/install-packages.sh images/java/configure-fips.sh
+	$(DOCKER_RUN) $(SHELLCHECK) tests/*.sh scripts/*.sh images/rootfs/install-packages.sh images/java/configure-fips.sh images/backup/lib-packages.sh
 	$(DOCKER_RUN) $(ACTIONLINT) -color=false
 	$(DOCKER_RUN) $(MARKDOWNLINT) '*.md'
 	$(DOCKER_RUN) -w /repo/tests/go $(GO) sh -c 'test -z "$$(gofmt -l .)" && go vet main.go'

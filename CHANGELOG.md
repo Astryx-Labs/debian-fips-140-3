@@ -10,6 +10,9 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
 
 ### Added
 
+- `debian-fipsbase-backup` (`images/backup`): rclone (pinned release), age and the PostgreSQL
+  17 client (Debian) with bash and coreutils on the FIPS base, for backup CronJobs. Tested in
+  CI, scanned by the daily Trivy check, and bumped by update-pins (rclone).
 - Fully automated updates: builds refresh apt whenever the published images have pending Debian
   security updates and refuse to publish stale packages; Dependabot pull requests merge
   automatically; the NGINX Ingress Controller and NGINX are bumped by update-pins; a failed
