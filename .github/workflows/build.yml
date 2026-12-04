@@ -222,13 +222,13 @@ jobs:
       # Pull requests from forks get a read-only token and can't upload.
       - name: Upload runtime scan results to code scanning
         if: env.BUILD == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: scan/runtime
 
       - name: Upload dev scan results to code scanning
         if: env.BUILD == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: scan/dev
 
@@ -371,7 +371,7 @@ jobs:
       # Keyless cosign signature on the image itself (GitHub OIDC identity,
       # logged in Sigstore's public transparency log), so admission policies
       # and `cosign verify` can require it. See README "Verifying an image".
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Sign image
         env:
@@ -409,7 +409,7 @@ jobs:
           echo "$SUBJECTS" > subjects.json
           scripts/release-notes.sh subjects.json release
 
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # A Sigstore bundle next to each SBOM, so the release files can be
       # verified too:
