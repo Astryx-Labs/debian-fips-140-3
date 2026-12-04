@@ -42,6 +42,7 @@ CI against every image and variant; a failing check fails the build.
 | Verified sources (SR-3, SSDF PW.4) | Every downloaded artifact (OpenSSL, runtimes, Bouncy Castle, NGINX) is pinned by version and SHA-256 checksum. | `images/*/Dockerfile`, [docker-bake.hcl](../docker-bake.hcl) |
 | Provenance (SR-4, SSDF PS.3) | SLSA build provenance attestation for every published image, signed through GitHub's Sigstore instance. | `gh attestation verify` (see README) |
 | Integrity verification (SI-7, SSDF PS.2) | Every published image is signed with cosign (keyless, GitHub OIDC identity, public Rekor transparency log). | `cosign verify` (see README) |
+| Helm chart integrity (SR-4, SI-7) | The `fips-nginx-ingress` chart vendors F5's chart pinned by SHA-256, packages offline, refuses to point at an image without this workflow's signature, and is published signed with cosign keyless; published versions are never overwritten. | [scripts/chart.sh](../scripts/chart.sh), [docs/chart.md](chart.md) |
 | Software bill of materials (SSDF PS.3.2) | SPDX SBOM attached to every image and to every build's GitHub Release. | README "Verifying an image" |
 
 ## Known exceptions

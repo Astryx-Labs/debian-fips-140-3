@@ -10,6 +10,12 @@ on:
         description: "Rebuild the apt layer now (pick up Debian security updates released this week)"
         type: boolean
         default: false
+      chart_tag:
+        description: >-
+          Publish only the fips-nginx-ingress chart for this existing build tag
+          (YYYYMMDDHHMM-<commit>, e.g. the first publish); builds no images
+        type: string
+        default: ""
   # Weekly rebuild picks up Debian security updates.
   schedule:
     - cron: "0 6 * * 1"
@@ -50,6 +56,7 @@ jobs:
               - vex/**
               - docker-bake.hcl
               - Makefile
+              - charts/**
               - .github/workflows/build.yml
 
   lint:
@@ -61,6 +68,20 @@ jobs:
 
       - name: Lint
         run: make lint
+
+  # The fips-nginx-ingress chart: the vendored F5 chart matches its pinned
+  # digest, helm lint --strict, and a render with production's values
+  # (scripts/chart.sh check). Runs on every event; the chart job publishes.
+  chart-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Helm (pinned, checksum-verified)
+        run: scripts/install-helm.sh "$RUNNER_TEMP/helm" >> "$GITHUB_PATH"
+
+      - name: Lint and render the chart
+        run: scripts/chart.sh check
 
   build:
     needs: [changes, lint]
@@ -80,8 +101,9 @@ jobs:
       packages: write
       security-events: write
     env:
-      BUILD: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.images == 'true' }}
-      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.images == 'true') }}
+      # A chart_tag dispatch publishes only the chart (the chart job).
+      BUILD: ${{ !inputs.chart_tag && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.images == 'true') }}
+      PUBLISH: ${{ !inputs.chart_tag && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.images == 'true') }}
       # Per-target GitHub Actions cache scopes (see docker-bake.hcl).
       CACHE_ARCH: ${{ matrix.arch }}
     steps:
@@ -276,6 +298,7 @@ jobs:
     name: publish multi-arch images
     needs: [changes, build]
     if: >-
+      !inputs.chart_tag &&
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
        needs.changes.outputs.images == 'true')
@@ -377,6 +400,104 @@ jobs:
         env:
           IMAGE: ${{ matrix.subject.name }}@${{ matrix.subject.digest }}
         run: cosign sign --yes "$IMAGE"
+
+  # The fips-nginx-ingress Helm chart (charts/fips-nginx-ingress, docs/chart.md)
+  # for this build's nginx-ingress image, once every image is published and
+  # signed: appVersion and the default image tag are the build tag, the
+  # version <F5 chart version>-fips.<YYYYMMDDHHMM>. Pushed to
+  # oci://ghcr.io/<owner>/charts/fips-nginx-ingress and signed with cosign
+  # keyless (NIST SP 800-53 SI-7, SR-4), with this workflow's identity at
+  # refs/heads/main, the subject the cluster's Flux OCIRepository verifies.
+  # A dispatch with chart_tag publishes the chart for an existing build instead.
+  # Published versions are immutable: never pushed again, only signed if unsigned.
+  chart:
+    name: publish chart
+    needs: [chart-check, manifest, attest]
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.chart-check.result == 'success' &&
+      (needs.attest.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.chart_tag != ''))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # cosign keyless signing
+    env:
+      BUILD_TAG: ${{ needs.manifest.outputs.build-tag || inputs.chart_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Helm (pinned, checksum-verified)
+        run: scripts/install-helm.sh "$RUNNER_TEMP/helm" >> "$GITHUB_PATH"
+
+      # cosign reads docker's credential store (helm registry login doesn't
+      # write it).
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # The chart only ever points at an image this workflow published and
+      # signed from main (for a chart_tag dispatch, a tag that may not exist).
+      - name: Verify the image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/debian-fips-nginx-ingress:$BUILD_TAG"
+          cosign verify "$image" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/build.yml@refs/heads/main" \
+            > /dev/null
+          echo "$image is signed by build.yml on main"
+
+      - name: Lint, render and package the chart
+        id: package
+        run: |
+          version="$(scripts/chart.sh version "$BUILD_TAG")"
+          scripts/chart.sh package "$BUILD_TAG" "$RUNNER_TEMP/chart"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "package=$RUNNER_TEMP/chart/fips-nginx-ingress-$version.tgz" >> "$GITHUB_OUTPUT"
+
+      # Only "not found" means unpublished; any other registry error fails the
+      # job instead of pushing. An existing version is never pushed again, but
+      # it is signed if it isn't yet (e.g. a run that pushed and then failed to
+      # sign).
+      - name: Push and sign the chart (cosign keyless)
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          PACKAGE: ${{ steps.package.outputs.package }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repo="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          ref="${repo#oci://}/fips-nginx-ingress"
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/build.yml@refs/heads/main"
+          printf '%s' "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if out="$(helm show chart "$repo/fips-nginx-ingress" --version "$VERSION" 2>&1)"; then
+            echo "::notice::fips-nginx-ingress $VERSION is already published; not pushing it again."
+            digest="$(docker buildx imagetools inspect "$ref:$VERSION" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          elif grep -qiE "not found|manifest unknown|404" <<<"$out"; then
+            helm push "$PACKAGE" "$repo" 2>&1 | tee "$RUNNER_TEMP/helm-push.log"
+            digest="$(awk '/^Digest:/ {print $2}' "$RUNNER_TEMP/helm-push.log")"
+          else
+            echo "::error::could not check whether fips-nginx-ingress $VERSION exists: $out"
+            exit 1
+          fi
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::no digest for $ref:$VERSION"; exit 1; }
+          if cosign verify "$ref@$digest" \
+               --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+               --certificate-identity "$identity" > /dev/null 2>&1; then
+            echo "::notice::$ref:$VERSION ($digest) is already signed."
+          else
+            cosign sign --yes "$ref@$digest"
+          fi
+          {
+            echo "### fips-nginx-ingress $VERSION"
+            echo
+            echo "- \`oci://$ref:$VERSION\` (\`$digest\`), signed by \`$identity\`"
+            echo "- appVersion and default image: \`$BUILD_TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # One GitHub Release per published build, with a readable summary and the
   # SPDX SBOM of every image. The 10 newest build releases are kept.

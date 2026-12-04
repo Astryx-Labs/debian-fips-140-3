@@ -1,0 +1,33 @@
+apiVersion: v2
+name: fips-nginx-ingress
+description: >-
+  F5's NGINX Ingress Controller chart with the FIPS image
+  (ghcr.io/worlddrknss/debian-fips-nginx-ingress) and our production defaults
+type: application
+# Set at publish time, never by hand: <F5 chart version>-fips.<YYYYMMDDHHMM of
+# the image build> (scripts/chart.sh, docs/chart.md). This baseline is only
+# what an unpublished local package gets.
+version: 2.7.3-fips.0
+# The image build tag the chart deploys by default, also set at publish time
+# (YYYYMMDDHHMM-<commit>). Informational until then.
+appVersion: "0"
+kubeVersion: ">= 1.25.0-0"
+home: https://github.com/worlddrknss/debian-fips-140-3
+sources:
+  - https://github.com/worlddrknss/debian-fips-140-3/tree/main/charts/fips-nginx-ingress
+  - https://github.com/nginx/kubernetes-ingress/tree/v5.6.3/charts/nginx-ingress
+keywords:
+  - ingress
+  - nginx
+  - fips
+dependencies:
+  # F5's chart, unmodified. The values key is the chart name, nginx-ingress
+  # (no alias needed). Vendored in charts/ so packaging is offline and
+  # reproducible; scripts/chart.sh checks the archive against
+  # NGINX_INGRESS_CHART_SHA256 before every lint, render and package:
+  #   sha256 41a46244e6fef7177bc18f9153f407309c58ce713f6945f6b5d20bedf0752549
+  # (the digest helm.nginx.com/stable's index lists for 2.7.3).
+  # Upgrading F5's chart: docs/chart.md.
+  - name: nginx-ingress
+    version: 2.7.3
+    repository: https://helm.nginx.com/stable

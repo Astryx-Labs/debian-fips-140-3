@@ -1,0 +1,103 @@
+# fips-nginx-ingress: F5's NGINX Ingress Controller chart (the nginx-ingress
+# dependency, unmodified) running the FIPS image from this repository, with the
+# defaults the maintainer's production cluster runs. docs/chart.md describes
+# the chart; images/nginx-ingress (README "nginx-ingress") the image.
+#
+# Everything under `nginx-ingress:` is passed to F5's chart as its values; see
+# its values.yaml (charts/nginx-ingress-<version>.tgz) for every option.
+# Release name `nginx-ingress` keeps F5's object names (nginx-ingress-controller,
+# ...) and selector labels; another release name changes both.
+
+nginx-ingress:
+  controller:
+    image:
+      repository: ghcr.io/worlddrknss/debian-fips-nginx-ingress
+      # The image build tag. Left empty in git; scripts/chart.sh package sets it
+      # to the build the chart is published with (the chart's appVersion,
+      # YYYYMMDDHHMM-<commit>), so each chart version deploys exactly that
+      # build. F5's chart would otherwise fall back to its own appVersion
+      # (5.6.3), which is not one of our tags. Set it (or digest) to pin
+      # another build.
+      # provider (README "Tags").
+      tag: "" # chart.sh: image tag
+    replicaCount: 1
+    ingressClass:
+      name: nginx
+      # The release owns IngressClass nginx. F5's chart warns that changing
+      # create/name on an upgrade makes Helm delete the existing class.
+      create: true
+      setAsDefaultIngress: false
+    enableCustomResources: true
+    enableSnippets: false
+    # The chart otherwise reports usage to F5.
+    telemetryReporting:
+      enable: false
+    config:
+      entries:
+        server-tokens: "false"
+        # NGINX defaults to 1m. Cloudflare caps request bodies at 100 MB, so
+        # this matches what can arrive.
+        client-max-body-size: "100m"
+        # Room for large upstream response headers (auth responses setting
+        # token cookies); the default 4k/8k buffer returns 502 "upstream sent
+        # too big header".
+        proxy-buffer-size: "16k"
+        proxy-buffers: "8 16k"
+        # SHARED (every site on the controller). Client address: every public
+        # request arrives from cloudflared on the node, which NGINX sees as the
+        # node's cilium_host address (inside the node's pod CIDR 10.42.0.0/24).
+        # For those connections only, take the visitor's address from
+        # Cloudflare's CF-Connecting-IP, so $remote_addr, X-Real-IP, the
+        # rightmost X-Forwarded-For entry and the access log carry the real
+        # client IP. Pods can't reach NGINX (ciliumNetworkPolicy below), so
+        # trusting the pod CIDR admits only the node. LAN clients are not
+        # trusted: their header is ignored and their own address is used.
+        real-ip-header: "CF-Connecting-IP"
+        set-real-ip-from: "10.42.0.0/24"
+    service:
+      type: LoadBalancer
+      # F5's default, externalTrafficPolicy: Local, keeps clients' real source
+      # addresses, which ciliumNetworkPolicy.fromCIDR relies on.
+      annotations:
+        # The cluster's ingress address (Cloudflare Tunnel points here).
+        lbipam.cilium.io/ips: "192.168.1.51"
+      # HTTP only: TLS is terminated at Cloudflare's edge and arrives through
+      # Cloudflare Tunnel.
+      httpsPort:
+        enable: false
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+# Origin lockdown (NIST SP 800-53 SC-7, boundary protection): a
+# CiliumNetworkPolicy that admits connections to the controller pods only from
+# the node itself and the home LAN. Requires Cilium (cilium.io/v2).
+#
+# SHARED: it guards every site on the controller. All public traffic arrives
+# through Cloudflare Tunnel: cloudflared runs on the node (host network, not a
+# pod) and connects to the LoadBalancer IP, so NGINX sees every request from
+# the node's cilium_host address (Cilium's "host" identity). Nothing else needs
+# to reach NGINX: there is no metrics scraper and no in-cluster caller, and
+# kubelet probes also come from the host.
+#
+# The home LAN is admitted too: some sites have no public DNS and are reached
+# from LAN machines through /etc/hosts entries pointing at the LoadBalancer IP.
+# A policy can't filter by Host, so LAN machines can reach every site directly.
+#
+# Without it, any pod in the cluster (or anything that can reach the node)
+# could talk to NGINX directly and set its own CF-Connecting-IP, which the apps
+# trust for rate limits and audit logs. Only the ingress direction is
+# enforced; NGINX's egress to the backends is unchanged. If cloudflared ever
+# moves off the node, add its source here first or every site goes down.
+ciliumNetworkPolicy:
+  enabled: true
+  name: nginx-ingress-from-tunnel-only
+  # cloudflared (on the node) and kubelet probes (readiness port 8081).
+  fromEntities:
+    - host
+  # The home LAN: sites reached through /etc/hosts, and local testing.
+  fromCIDR:
+    - 192.168.1.0/24

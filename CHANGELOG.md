@@ -10,6 +10,12 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
 
 ### Added
 
+- `fips-nginx-ingress` ([docs/chart.md](docs/chart.md)): a Helm chart wrapping F5's
+  `nginx-ingress` chart 2.7.3 (vendored, pinned by SHA-256) with the FIPS image and production
+  defaults, including a CiliumNetworkPolicy. Every publishing build pushes it to
+  `oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress` as `<F5 version>-fips.<YYYYMMDDHHMM>`,
+  signed with cosign keyless; every run lints and renders it. A `chart_tag` dispatch publishes
+  it for an existing build.
 - `debian-fipsbase-backup` (`images/backup`): rclone (pinned release), age and the PostgreSQL
   17 client (Debian) with bash and coreutils on the FIPS base, for backup CronJobs. Tested in
   CI, scanned by the daily Trivy check, and bumped by update-pins (rclone).
