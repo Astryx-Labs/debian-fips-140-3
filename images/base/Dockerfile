@@ -14,24 +14,25 @@
 # The system OpenSSL (libssl3t64 from Debian) is kept, but every algorithm
 # fetch is routed to a standalone OpenSSL FIPS provider. Newer libcrypto
 # loading an older provider is the configuration upstream OpenSSL supports
-# for this purpose.
+# for this purpose; the dev stage fails the build if Debian's libcrypto is
+# older than the provider.
 #
-# OPENSSL_FIPS_VERSION selects the provider:
-#   3.1.2  Default (the latest tags). FIPS 140-3 validated, CMVP cert #4985.
-#          No PQC.
-#   3.5.4  The -pqc tags. Adds ML-KEM, ML-DSA and SLH-DSA. Submitted for
-#          FIPS 140-3, in CMVP review, NOT yet validated.
+# OPENSSL_FIPS_VERSION selects the provider. Only versions with an active
+# CMVP certificate are accepted:
+#   3.5.9  FIPS 140-3 validated, CMVP cert #5586. Includes ML-KEM, ML-DSA,
+#          SLH-DSA and the hybrid ML-KEM TLS groups.
 
 # Pinned by multi-arch index digest so the assessed base is reproducible.
 ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
-ARG OPENSSL_FIPS_VERSION=3.1.2
+ARG OPENSSL_FIPS_VERSION=3.5.9
 # CMVP certificate number for the provider, or "in-process", recorded as an
 # image label. docker-bake.hcl sets it from OPENSSL_FIPS_VERSION; the build
 # fails if the two disagree, so the label can't misstate the certificate.
-ARG OPENSSL_FIPS_CMVP=4985
+ARG OPENSSL_FIPS_CMVP=5586
 
 # ---------------------------------------------------------------------------
-# Build the FIPS provider exactly as the security policy requires:
+# Build the FIPS provider exactly as the #5586 Security Policy (section 11)
+# requires:
 #   ./Configure enable-fips && make && make install_fips
 # ---------------------------------------------------------------------------
 FROM ${DEBIAN_IMAGE} AS fips-builder
@@ -48,8 +49,7 @@ RUN apt-get update \
 
 WORKDIR /src
 RUN case "${OPENSSL_FIPS_VERSION}" in \
-      3.1.2) sha256=a0ce69b8b97ea6a35b96875235aa453b966ba3cba8af2de23657d8b6767d6539; cmvp=4985 ;; \
-      3.5.4) sha256=967311f84955316969bdb1d8d4b983718ef42338639c621ec4c34fddef355e99; cmvp=in-process ;; \
+      3.5.9) sha256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a; cmvp=5586 ;; \
       *) echo "Unsupported OPENSSL_FIPS_VERSION: ${OPENSSL_FIPS_VERSION}" >&2; exit 1 ;; \
     esac \
  && { [ "${OPENSSL_FIPS_CMVP}" = "${cmvp}" ] \
@@ -74,16 +74,15 @@ RUN ./Configure enable-fips \
 # runs its integrity check and KATs on every load. This keeps the generated
 # config valid on any host the image is deployed to.
 #
-# -pedantic (3.4+) makes the provider reject non-approved operations instead
-# of only reporting them through the approved-service indicator.
-RUN case "${OPENSSL_FIPS_VERSION}" in \
-      3.1.*) extra_opts= ;; \
-      *) extra_opts=-pedantic ;; \
-    esac \
- && /src/apps/openssl fipsinstall \
+# -pedantic is the installation the Security Policy specifies. It sets the
+# settings section 2.4 requires for the Approved mode (security-checks,
+# conditional-errors, drbg-no-trunc-md, tls1-prf-ems-check = 1), so the
+# provider rejects non-approved operations instead of only reporting them
+# through the approved-service indicator. tests/base.sh checks them.
+RUN /src/apps/openssl fipsinstall \
       -module /fips/fips.so \
       -out /fips/fipsmodule.cnf \
-      -self_test_onload ${extra_opts}
+      -self_test_onload -pedantic
 
 # ---------------------------------------------------------------------------
 # dev: Debian slim with the FIPS configuration, a shell and apt.
@@ -124,7 +123,10 @@ RUN echo "apt refresh: ${APT_REFRESH:-none}" \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends ca-certificates openssl \
  && rm -rf /var/lib/apt/lists/* \
- && rm -f /usr/lib/*/ossl-modules/legacy.so
+ && rm -f /usr/lib/*/ossl-modules/legacy.so \
+ && libssl="$(dpkg-query -W -f='${Version}' libssl3t64)" \
+ && { dpkg --compare-versions "${libssl}" ge "${OPENSSL_FIPS_VERSION}" \
+      || { echo "libssl3t64 ${libssl} is older than the FIPS provider ${OPENSSL_FIPS_VERSION}" >&2; exit 1; }; }
 
 COPY --from=fips-builder /fips/fips.so /tmp/fips.so
 COPY --from=fips-builder /fips/fipsmodule.cnf /usr/lib/ssl/fipsmodule.cnf

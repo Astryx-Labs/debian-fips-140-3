@@ -1,17 +1,14 @@
 # Builds the FIPS image family.
 #
-# Every image except Go is built for two OpenSSL FIPS providers (flavors) and
-# two variants:
+# Every image uses the OpenSSL FIPS provider 3.5.9 (FIPS 140-3 validated,
+# CMVP #5586, with ML-KEM, ML-DSA and SLH-DSA). Every image except Go and
+# backup is built in two variants:
 #
-#   flavor   ""      OpenSSL FIPS provider 3.1.2, FIPS 140-3 validated (#4985)
-#            "-pqc"  OpenSSL FIPS provider 3.5.4, adds ML-KEM/ML-DSA/SLH-DSA;
-#                    in CMVP review, not yet validated
-#   variant  ""      distroless runtime (no shell or package manager)
-#            "-dev"  Debian slim with a shell and apt
+#   ""      distroless runtime (no shell or package manager)
+#   "-dev"  Debian slim with a shell and apt
 #
-# Targets are named <image><flavor><variant> (base, base-dev, base-pqc,
-# base-pqc-dev, ...) and tagged latest<flavor><variant> and
-# <version><flavor><variant>. Language images take the matching base through
+# Targets are named <image><variant> (base, base-dev, ...) and tagged
+# latest<variant> and <version><variant>. Language images take the base through
 # named contexts, so one bake invocation builds everything without pushing
 # the base to a registry first.
 #
@@ -54,12 +51,7 @@ variable "APT_REFRESH" {
 # The validated provider. Changing it is a compliance decision, never an
 # automated bump: only versions with an active CMVP certificate belong here.
 variable "OPENSSL_FIPS_VERSION" {
-  default = "3.1.2"
-}
-
-# The PQC provider, published under the -pqc tags until it is validated.
-variable "OPENSSL_FIPS_PQC_VERSION" {
-  default = "3.5.4"
+  default = "3.5.9"
 }
 
 variable "GO_VERSION" {
@@ -121,10 +113,6 @@ variable "POSTGRES_MAJOR" {
   default = "17"
 }
 
-variable "FLAVORS" {
-  default = ["", "-pqc"]
-}
-
 variable "VARIANTS" {
   default = ["", "-dev"]
 }
@@ -133,15 +121,10 @@ variable "VARIANTS" {
 # Helpers
 # ---------------------------------------------------------------------------
 
-function "provider_version" {
-  params = [flavor]
-  result = flavor == "-pqc" ? OPENSSL_FIPS_PQC_VERSION : OPENSSL_FIPS_VERSION
-}
-
 # CMVP certificate for each supported OpenSSL FIPS provider version.
 function "openssl_cmvp" {
   params = [version]
-  result = version == "3.1.2" ? "4985" : "in-process"
+  result = version == "3.5.9" ? "5586" : "in-process"
 }
 
 # Dockerfile stage for a variant.
@@ -182,13 +165,13 @@ function "output" {
   ] : []
 }
 
-# Named contexts for a language image: the base in the same flavor, as both
-# variants. Test targets additionally get the base test image.
+# Named contexts for a language image: the base, as both variants. Test
+# targets additionally get the base test image.
 function "base_contexts" {
-  params = [flavor]
+  params = []
   result = {
-    fips-base     = "target:base${flavor}"
-    fips-base-dev = "target:base${flavor}-dev"
+    fips-base     = "target:base"
+    fips-base-dev = "target:base-dev"
   }
 }
 
@@ -222,9 +205,8 @@ group "test" {
 # ---------------------------------------------------------------------------
 
 target "base" {
-  name = "base${flavor}${variant}"
+  name = "base${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
@@ -233,33 +215,29 @@ target "base" {
   args = {
     DEBIAN_IMAGE         = DEBIAN_IMAGE
     APT_REFRESH          = APT_REFRESH
-    OPENSSL_FIPS_VERSION = provider_version(flavor)
-    OPENSSL_FIPS_CMVP    = openssl_cmvp(provider_version(flavor))
+    OPENSSL_FIPS_VERSION = OPENSSL_FIPS_VERSION
+    OPENSSL_FIPS_CMVP    = openssl_cmvp(OPENSSL_FIPS_VERSION)
   }
-  tags       = tags("debian-fips-base", provider_version(flavor), "${flavor}${variant}")
+  tags       = tags("debian-fips-base", OPENSSL_FIPS_VERSION, variant)
   output     = output("debian-fips-base")
   attest     = attest()
-  cache-from = cache_from("base${flavor}${variant}")
-  cache-to   = cache_to("base${flavor}${variant}")
+  cache-from = cache_from("base${variant}")
+  cache-to   = cache_to("base${variant}")
 }
 
 target "base-test" {
-  name = "base${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/base/Dockerfile"
   target     = "test"
   args = {
     DEBIAN_IMAGE         = DEBIAN_IMAGE
     APT_REFRESH          = APT_REFRESH
-    OPENSSL_FIPS_VERSION = provider_version(flavor)
-    OPENSSL_FIPS_CMVP    = openssl_cmvp(provider_version(flavor))
+    OPENSSL_FIPS_VERSION = OPENSSL_FIPS_VERSION
+    OPENSSL_FIPS_CMVP    = openssl_cmvp(OPENSSL_FIPS_VERSION)
   }
-  tags       = ["debian-fips-base:test${flavor}"]
-  cache-from = cache_from("base${flavor}-test")
-  cache-to   = cache_to("base${flavor}-test")
+  tags       = ["debian-fips-base:test"]
+  cache-from = cache_from("base-test")
+  cache-to   = cache_to("base-test")
 }
 
 # ---------------------------------------------------------------------------
@@ -290,42 +268,37 @@ target "go" {
 # ---------------------------------------------------------------------------
 
 target "node" {
-  name = "node${flavor}${variant}"
+  name = "node${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/node/Dockerfile"
   target     = stage(variant)
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args = merge(base_args(), {
     NODE_VERSION = NODE_VERSION
     NPM_VERSION  = NPM_VERSION
   })
-  tags       = tags("debian-fips-node", NODE_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fips-node", NODE_VERSION, variant)
   output     = output("debian-fips-node")
   attest     = attest()
-  cache-from = cache_from("node${flavor}${variant}")
-  cache-to   = cache_to("node${flavor}${variant}")
+  cache-from = cache_from("node${variant}")
+  cache-to   = cache_to("node${variant}")
 }
 
 target "node-test" {
-  name = "node${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/node/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args = merge(base_args(), {
     NODE_VERSION = NODE_VERSION
     NPM_VERSION  = NPM_VERSION
   })
-  tags       = ["debian-fips-node:test${flavor}"]
-  cache-from = cache_from("node${flavor}-test")
-  cache-to   = cache_to("node${flavor}-test")
+  tags       = ["debian-fips-node:test"]
+  cache-from = cache_from("node-test")
+  cache-to   = cache_to("node-test")
 }
 
 # ---------------------------------------------------------------------------
@@ -334,40 +307,35 @@ target "node-test" {
 # ---------------------------------------------------------------------------
 
 target "bun" {
-  name = "bun${flavor}${variant}"
+  name = "bun${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/bun/Dockerfile"
   target     = stage(variant)
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args = merge(base_args(), {
     BUN_VERSION = BUN_VERSION
   })
-  tags       = tags("debian-fipsbase-bun", BUN_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fipsbase-bun", BUN_VERSION, variant)
   output     = output("debian-fipsbase-bun")
   attest     = attest()
-  cache-from = cache_from("bun${flavor}${variant}")
-  cache-to   = cache_to("bun${flavor}${variant}")
+  cache-from = cache_from("bun${variant}")
+  cache-to   = cache_to("bun${variant}")
 }
 
 target "bun-test" {
-  name = "bun${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/bun/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args = merge(base_args(), {
     BUN_VERSION = BUN_VERSION
   })
-  tags       = ["debian-fipsbase-bun:test${flavor}"]
-  cache-from = cache_from("bun${flavor}-test")
-  cache-to   = cache_to("bun${flavor}-test")
+  tags       = ["debian-fipsbase-bun:test"]
+  cache-from = cache_from("bun-test")
+  cache-to   = cache_to("bun-test")
 }
 
 # ---------------------------------------------------------------------------
@@ -375,36 +343,31 @@ target "bun-test" {
 # ---------------------------------------------------------------------------
 
 target "python" {
-  name = "python${flavor}${variant}"
+  name = "python${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/python/Dockerfile"
   target     = stage(variant)
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args       = merge(base_args(), { PYTHON_VERSION = PYTHON_VERSION })
-  tags       = tags("debian-fips-python", PYTHON_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fips-python", PYTHON_VERSION, variant)
   output     = output("debian-fips-python")
   attest     = attest()
-  cache-from = cache_from("python${flavor}${variant}")
-  cache-to   = cache_to("python${flavor}${variant}")
+  cache-from = cache_from("python${variant}")
+  cache-to   = cache_to("python${variant}")
 }
 
 target "python-test" {
-  name = "python${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/python/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args       = merge(base_args(), { PYTHON_VERSION = PYTHON_VERSION })
-  tags       = ["debian-fips-python:test${flavor}"]
-  cache-from = cache_from("python${flavor}-test")
-  cache-to   = cache_to("python${flavor}-test")
+  tags       = ["debian-fips-python:test"]
+  cache-from = cache_from("python-test")
+  cache-to   = cache_to("python-test")
 }
 
 # ---------------------------------------------------------------------------
@@ -412,42 +375,37 @@ target "python-test" {
 # ---------------------------------------------------------------------------
 
 target "dotnet" {
-  name = "dotnet${flavor}${variant}"
+  name = "dotnet${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/dotnet/Dockerfile"
   target     = stage(variant)
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args = merge(base_args(), {
     DOTNET_VERSION     = DOTNET_VERSION
     DOTNET_SDK_VERSION = DOTNET_SDK_VERSION
   })
-  tags       = tags("debian-fips-dotnet", DOTNET_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fips-dotnet", DOTNET_VERSION, variant)
   output     = output("debian-fips-dotnet")
   attest     = attest()
-  cache-from = cache_from("dotnet${flavor}${variant}")
-  cache-to   = cache_to("dotnet${flavor}${variant}")
+  cache-from = cache_from("dotnet${variant}")
+  cache-to   = cache_to("dotnet${variant}")
 }
 
 target "dotnet-test" {
-  name = "dotnet${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/dotnet/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args = merge(base_args(), {
     DOTNET_VERSION     = DOTNET_VERSION
     DOTNET_SDK_VERSION = DOTNET_SDK_VERSION
   })
-  tags       = ["debian-fips-dotnet:test${flavor}"]
-  cache-from = cache_from("dotnet${flavor}-test")
-  cache-to   = cache_to("dotnet${flavor}-test")
+  tags       = ["debian-fips-dotnet:test"]
+  cache-from = cache_from("dotnet-test")
+  cache-to   = cache_to("dotnet-test")
 }
 
 # ---------------------------------------------------------------------------
@@ -455,75 +413,65 @@ target "dotnet-test" {
 # ---------------------------------------------------------------------------
 
 target "java" {
-  name = "java${flavor}${variant}"
+  name = "java${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/java/Dockerfile"
   target     = stage(variant)
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args       = merge(base_args(), { JAVA_VERSION = JAVA_VERSION })
-  tags       = tags("debian-fips-java", JAVA_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fips-java", JAVA_VERSION, variant)
   output     = output("debian-fips-java")
   attest     = attest()
-  cache-from = cache_from("java${flavor}${variant}")
-  cache-to   = cache_to("java${flavor}${variant}")
+  cache-from = cache_from("java${variant}")
+  cache-to   = cache_to("java${variant}")
 }
 
 target "java-test" {
-  name = "java${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/java/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args       = merge(base_args(), { JAVA_VERSION = JAVA_VERSION })
-  tags       = ["debian-fips-java:test${flavor}"]
-  cache-from = cache_from("java${flavor}-test")
-  cache-to   = cache_to("java${flavor}-test")
+  tags       = ["debian-fips-java:test"]
+  cache-from = cache_from("java-test")
+  cache-to   = cache_to("java-test")
 }
 
 # ---------------------------------------------------------------------------
 # nginx-ingress: F5 NGINX Ingress Controller (NGINX OSS). The controller is
-# compiled by the go target; NGINX runs on the base in the matching flavor.
+# compiled by the go target; NGINX runs on the base.
 # ---------------------------------------------------------------------------
 
 target "nginx-ingress" {
-  name = "nginx-ingress${flavor}${variant}"
+  name = "nginx-ingress${variant}"
   matrix = {
-    flavor  = FLAVORS
     variant = VARIANTS
   }
   context    = "."
   dockerfile = "images/nginx-ingress/Dockerfile"
   target     = stage(variant)
-  contexts   = merge(base_contexts(flavor), { fips-go = "target:go" })
+  contexts   = merge(base_contexts(), { fips-go = "target:go" })
   args = merge(base_args(), {
     GO_IMAGE      = "fips-go"
     NIC_VERSION   = NIC_VERSION
     NGINX_VERSION = NGINX_VERSION
   })
-  tags       = tags("debian-fips-nginx-ingress", NIC_VERSION, "${flavor}${variant}")
+  tags       = tags("debian-fips-nginx-ingress", NIC_VERSION, variant)
   output     = output("debian-fips-nginx-ingress")
   attest     = attest()
-  cache-from = cache_from("nginx-ingress${flavor}${variant}")
-  cache-to   = cache_to("nginx-ingress${flavor}${variant}")
+  cache-from = cache_from("nginx-ingress${variant}")
+  cache-to   = cache_to("nginx-ingress${variant}")
 }
 
 target "nginx-ingress-test" {
-  name = "nginx-ingress${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/nginx-ingress/Dockerfile"
   target     = "test"
-  contexts = merge(base_contexts(flavor), {
-    fips-base-test = "target:base${flavor}-test"
+  contexts = merge(base_contexts(), {
+    fips-base-test = "target:base-test"
     fips-go        = "target:go"
   })
   args = merge(base_args(), {
@@ -531,52 +479,44 @@ target "nginx-ingress-test" {
     NIC_VERSION   = NIC_VERSION
     NGINX_VERSION = NGINX_VERSION
   })
-  tags       = ["debian-fips-nginx-ingress:test${flavor}"]
-  cache-from = cache_from("nginx-ingress${flavor}-test")
-  cache-to   = cache_to("nginx-ingress${flavor}-test")
+  tags       = ["debian-fips-nginx-ingress:test"]
+  cache-from = cache_from("nginx-ingress-test")
+  cache-to   = cache_to("nginx-ingress-test")
 }
 
 # ---------------------------------------------------------------------------
 # backup: rclone, age and the PostgreSQL client with a shell, for backup
 # CronJobs. Published as debian-fipsbase-backup: age and rclone use their own
-# non-validated crypto. One variant (it has a shell already), both flavors.
+# non-validated crypto. One variant (it has a shell already).
 # See images/backup/Dockerfile.
 # ---------------------------------------------------------------------------
 
 target "backup" {
-  name = "backup${flavor}"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/backup/Dockerfile"
   target     = "runtime"
-  contexts   = base_contexts(flavor)
+  contexts   = base_contexts()
   args = merge(base_args(), {
     RCLONE_RELEASE = RCLONE_VERSION
     POSTGRES_MAJOR = POSTGRES_MAJOR
   })
-  tags       = tags("debian-fipsbase-backup", RCLONE_VERSION, flavor)
+  tags       = tags("debian-fipsbase-backup", RCLONE_VERSION, "")
   output     = output("debian-fipsbase-backup")
   attest     = attest()
-  cache-from = cache_from("backup${flavor}")
-  cache-to   = cache_to("backup${flavor}")
+  cache-from = cache_from("backup")
+  cache-to   = cache_to("backup")
 }
 
 target "backup-test" {
-  name = "backup${flavor}-test"
-  matrix = {
-    flavor = FLAVORS
-  }
   context    = "."
   dockerfile = "images/backup/Dockerfile"
   target     = "test"
-  contexts   = merge(base_contexts(flavor), { fips-base-test = "target:base${flavor}-test" })
+  contexts   = merge(base_contexts(), { fips-base-test = "target:base-test" })
   args = merge(base_args(), {
     RCLONE_RELEASE = RCLONE_VERSION
     POSTGRES_MAJOR = POSTGRES_MAJOR
   })
-  tags       = ["debian-fipsbase-backup:test${flavor}"]
-  cache-from = cache_from("backup${flavor}-test")
-  cache-to   = cache_to("backup${flavor}-test")
+  tags       = ["debian-fipsbase-backup:test"]
+  cache-from = cache_from("backup-test")
+  cache-to   = cache_to("backup-test")
 }

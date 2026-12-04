@@ -303,7 +303,7 @@ jobs:
           path: digests
           merge-multiple: true
 
-      # Tags each image latest<flavor><variant>, its version, and a unique
+      # Tags each image latest<variant>, its version, and a unique
       # YYYYMMDD-<sha> build tag, all pointing at one multi-arch index. Records
       # each index digest for the attest and release jobs.
       - name: Create multi-arch tags
@@ -459,15 +459,15 @@ jobs:
     permissions:
       packages: write
     steps:
-      # Keeps the 40 newest tagged images of each package (10 builds, each with
-      # up to 4 variants, matching the 10 build releases and their SBOMs) and
+      # Keeps the 20 newest tagged images of each package (10 builds, each with
+      # up to 2 variants, matching the 10 build releases and their SBOMs) and
       # deletes everything else, including untagged per-arch images no longer
       # referenced by a kept tag.
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           packages: debian-fips-base,debian-fips-go,debian-fips-node,debian-fipsbase-bun,debian-fips-python,debian-fips-dotnet,debian-fips-java,debian-fips-nginx-ingress,debian-fipsbase-backup
-          keep-n-tagged: 40
-          exclude-tags: latest,latest-dev,latest-pqc,latest-pqc-dev
+          keep-n-tagged: 20
+          exclude-tags: latest,latest-dev
           delete-untagged: true
           validate: true
 

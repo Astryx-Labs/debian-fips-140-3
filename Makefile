@@ -1,5 +1,4 @@
 IMAGES  := base go node bun python dotnet java nginx-ingress backup
-FLAVORS := "" -pqc
 
 HADOLINT     := hadolint/hadolint:v2.15.1
 SHELLCHECK   := koalaman/shellcheck:v0.11.0
@@ -20,13 +19,11 @@ build:
 test: $(addprefix test-,$(IMAGES)) distroless
 
 # $(call suite,<image>,<scripts>): runs the scripts against the distroless
-# (:test) and dev variants of both flavors.
+# (:test) and dev variants.
 define suite
-	@for f in $(FLAVORS); do \
-	  for ref in "$(1):test$$f" "$(1):latest$$f-dev"; do \
-	    echo "== $$ref"; \
-	    $(TEST_RUN) "$$ref" sh -c '$(2)' || exit 1; \
-	  done; \
+	@for ref in "$(1):test" "$(1):latest-dev"; do \
+	  echo "== $$ref"; \
+	  $(TEST_RUN) "$$ref" sh -c '$(2)' || exit 1; \
 	done
 endef
 
@@ -58,23 +55,17 @@ test-dotnet:
 test-java:
 	$(call suite,debian-fips-java,/tests/base.sh && /tests/java.sh)
 
-# One variant (it has a shell), tested through its :test image in both flavors.
+# One variant (it has a shell), tested through its :test image.
 test-backup:
-	@for f in $(FLAVORS); do \
-	  ref="debian-fipsbase-backup:test$$f"; \
-	  echo "== $$ref"; \
-	  $(TEST_RUN) "$$ref" sh -c '/tests/base.sh && /tests/backup.sh' || exit 1; \
-	done
+	$(TEST_RUN) debian-fipsbase-backup:test sh -c '/tests/base.sh && /tests/backup.sh'
 
 # Privileged ports are restricted as in Kubernetes (Docker allows them by
 # default), so binding port 80 exercises NGINX's cap_net_bind_service.
 test-nginx-ingress:
-	@for f in $(FLAVORS); do \
-	  for ref in "debian-fips-nginx-ingress:test$$f" "debian-fips-nginx-ingress:latest$$f-dev"; do \
-	    echo "== $$ref"; \
-	    docker run --rm --sysctl net.ipv4.ip_unprivileged_port_start=1024 --entrypoint sh \
-	      -v "$(CURDIR)/tests:/tests:ro" "$$ref" -c '/tests/base.sh && /tests/nginx-ingress.sh' || exit 1; \
-	  done; \
+	@for ref in debian-fips-nginx-ingress:test debian-fips-nginx-ingress:latest-dev; do \
+	  echo "== $$ref"; \
+	  docker run --rm --sysctl net.ipv4.ip_unprivileged_port_start=1024 --entrypoint sh \
+	    -v "$(CURDIR)/tests:/tests:ro" "$$ref" -c '/tests/base.sh && /tests/nginx-ingress.sh' || exit 1; \
 	done
 
 # The published distroless images must have no shell and run as nonroot
@@ -84,14 +75,12 @@ distroless:
 	@for image in debian-fips-base debian-fips-node debian-fipsbase-bun debian-fips-python debian-fips-dotnet debian-fips-java debian-fips-nginx-ingress; do \
 	  expected=65532:65532; \
 	  [ "$$image" = debian-fips-nginx-ingress ] && expected=101; \
-	  for tag in latest latest-pqc; do \
-	    ref="$$image:$$tag"; \
-	    if docker run --rm --entrypoint /bin/sh "$$ref" -c true >/dev/null 2>&1; then \
-	      echo "FAIL: $$ref has a shell"; exit 1; fi; \
-	    user="$$(docker inspect -f '{{.Config.User}}' "$$ref")"; \
-	    [ "$$user" = "$$expected" ] || { echo "FAIL: $$ref runs as '$$user'"; exit 1; }; \
-	    echo "PASS: $$ref has no shell and runs as $$expected"; \
-	  done; \
+	  ref="$$image:latest"; \
+	  if docker run --rm --entrypoint /bin/sh "$$ref" -c true >/dev/null 2>&1; then \
+	    echo "FAIL: $$ref has a shell"; exit 1; fi; \
+	  user="$$(docker inspect -f '{{.Config.User}}' "$$ref")"; \
+	  [ "$$user" = "$$expected" ] || { echo "FAIL: $$ref runs as '$$user'"; exit 1; }; \
+	  echo "PASS: $$ref has no shell and runs as $$expected"; \
 	done
 
 lint:

@@ -34,15 +34,13 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
   such as `node_modules/.bin/prisma` run unchanged.
 - Distroless variants of every runtime image: no shell or package manager, running as `nonroot`
   (65532). The existing images become the `-dev` variants.
-- `-pqc` tags built with the OpenSSL 3.5.4 FIPS provider (ML-KEM, ML-DSA, SLH-DSA), which is in
-  CMVP review.
 - `debian-fips-python`: Debian's Python 3.13, with `hashlib` and `hmac` restricted to OpenSSL's
   FIPS provider for security use.
 - `debian-fips-dotnet`: the ASP.NET Core 10 runtime (distroless) and .NET 10 SDK (`-dev`).
 - `debian-fips-java`: Debian's OpenJDK 21 with Bouncy Castle FIPS (BC-FJA 2.1.1, CMVP #4943)
   as the only cryptography provider.
 - `debian-fips-nginx-ingress`: the F5 NGINX Ingress Controller 5.6.3 (NGINX OSS 1.31.6), with
-  NGINX's TLS through the OpenSSL FIPS provider (hybrid ML-KEM on `-pqc`), an AES-256-only TLS
+  NGINX's TLS through the OpenSSL FIPS provider (hybrid ML-KEM key exchange), an AES-256-only TLS
   policy for client and backend connections, and the controller built with the Go FIPS module.
 - Copyright and license files for every package and runtime in the distroless images, with a
   test that enforces it.
@@ -51,14 +49,24 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
 
 ### Changed
 
-- **`latest` now uses the OpenSSL 3.1.2 FIPS provider** (FIPS 140-3 validated, CMVP #4985).
-  The 3.5.4 provider moved to the `-pqc` tags. The base Dockerfile's own defaults match, so a
-  plain `docker build` also gets 3.1.2, and the build fails if `OPENSSL_FIPS_VERSION` and
-  `OPENSSL_FIPS_CMVP` disagree, so an image's CMVP label can't misstate its provider.
+- **`latest` now uses the OpenSSL 3.5.9 FIPS provider** (FIPS 140-3 validated, CMVP #5586),
+  replacing 3.1.2 (#4985). It adds ML-KEM, ML-DSA, SLH-DSA and hybrid post-quantum TLS
+  (`X25519MLKEM768` by default) to every image. The provider is installed with
+  `fipsinstall -pedantic`, as its Security Policy requires, and tests check its Approved-mode
+  settings, that TLS 1.2 requires Extended Master Secret and that X25519 is refused outside the
+  hybrid group. The base Dockerfile accepts only provider versions with an active CMVP
+  certificate and fails if `OPENSSL_FIPS_VERSION` and `OPENSSL_FIPS_CMVP` disagree, so an
+  image's CMVP label can't misstate its provider.
 - **The Bun image is now `debian-fipsbase-bun`**, since Bun's own crypto isn't FIPS validated.
   `debian-fips-bun` is no longer updated.
 - `GODEBUG=fips140=only` is set in the base images, so Go binaries built with `GOFIPS140` reject
   non-approved algorithms on them by default.
+
+### Removed
+
+- **The `-pqc` and `-pqc-dev` tags.** Their post-quantum algorithms are now in the validated
+  `latest` images; move to `latest` / `latest-dev`. The old `-pqc` tags are no longer rebuilt
+  and will be removed by the registry cleanup.
 
 ### Fixed
 

@@ -15,8 +15,6 @@ pids=""
 trap 'kill $pids 2>/dev/null; rm -rf "$tmp"' EXIT
 
 fips_version="$(openssl list -providers | grep -A2 "^  fips" | sed -n 's/^ *version: //p')"
-pqc=false
-[ "$(printf '%s\n3.5\n' "$fips_version" | sort -V | head -n1)" = "3.5" ] && pqc=true
 
 # --- NGINX and the controller ----------------------------------------------
 system_openssl="$(openssl version | awk '{print $2}')"
@@ -102,10 +100,8 @@ cipher="$(echo "$session" | sed -n 's/^Ciphersuite: //p')"
 group="$(echo "$session" | sed -n 's/^Negotiated TLS1.3 group: //p')"
 [ "$cipher" = "TLS_AES_256_GCM_SHA384" ] || fail "client TLS negotiated '$cipher'"
 pass "client TLS 1.3 negotiates $cipher"
-if $pqc; then
-  [ "$group" = "X25519MLKEM768" ] || fail "client TLS negotiated group '$group'"
-  pass "client TLS negotiates hybrid PQC key exchange ($group)"
-fi
+[ "$group" = "X25519MLKEM768" ] || fail "client TLS negotiated group '$group'"
+pass "client TLS negotiates hybrid PQC key exchange ($group)"
 
 cipher12="$(echo Q | openssl s_client -connect 127.0.0.1:8443 -tls1_2 -brief 2>&1 | sed -n 's/^Ciphersuite: //p')"
 case "$cipher12" in *AES256-GCM*) ;; *) fail "client TLS 1.2 negotiated '$cipher12'" ;; esac

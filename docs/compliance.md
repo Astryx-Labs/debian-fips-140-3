@@ -12,9 +12,9 @@ CI against every image and variant; a failing check fails the build.
 
 | Requirement | How the images meet it | Evidence |
 | --- | --- | --- |
-| FIPS 140-3 validated cryptography (SP 800-53 SC-13; CJIS 5.10.1.2) | OpenSSL FIPS provider 3.1.2 (CMVP #4985) on `latest` tags; Go Cryptographic Module v1.0.0 (#5247); Bouncy Castle FIPS Java API 2.1.1 (#4943). The only other provider loaded is OpenSSL's `base` (encoders, no algorithms). | Tested: [tests/base.sh](../tests/base.sh), [tests/go.sh](../tests/go.sh), [tests/java.sh](../tests/java.sh) |
+| FIPS 140-3 validated cryptography (SP 800-53 SC-13; CJIS 5.10.1.2) | OpenSSL FIPS provider 3.5.9 (CMVP #5586), installed with `fipsinstall -pedantic` so its Approved-mode settings (`security-checks`, `conditional-errors`, `drbg-no-trunc-md`, `tls1-prf-ems-check`) are on, as its Security Policy requires; Go Cryptographic Module v1.0.0 (#5247); Bouncy Castle FIPS Java API 2.1.1 (#4943). The only other provider loaded is OpenSSL's `base` (encoders, no algorithms). | Tested: [tests/base.sh](../tests/base.sh), [tests/go.sh](../tests/go.sh), [tests/java.sh](../tests/java.sh) |
 | Non-approved algorithms refused (SP 800-131A) | MD5 and RSA below 2048 bits are rejected; the legacy provider is not installed. Python's `hashlib` and Java's providers are restricted to the FIPS module. | Tested: [tests/base.sh](../tests/base.sh), [tests/python.sh](../tests/python.sh), [tests/java.sh](../tests/java.sh) |
-| TLS configuration (SP 800-52r2) | TLS 1.2 and 1.3 only; TLS 1.0/1.1 refused. | Tested: [tests/base.sh](../tests/base.sh), [tests/nginx-ingress.sh](../tests/nginx-ingress.sh) |
+| TLS configuration (SP 800-52r2) | TLS 1.2 and 1.3 only; TLS 1.0/1.1 refused. TLS 1.2 requires Extended Master Secret (IG D.Q). TLS 1.3 key exchange defaults to the hybrid `X25519MLKEM768`; X25519 is refused outside it. | Tested: [tests/base.sh](../tests/base.sh), [tests/nginx-ingress.sh](../tests/nginx-ingress.sh) |
 | 256-bit symmetric encryption in transit (CJIS 5.10.1.2) | System-wide policy allows only AES-256-GCM suites, repeated for runtimes that set their own cipher lists (Node.js, Java, NGINX). | Tested: [tests/base.sh](../tests/base.sh), [tests/node.sh](../tests/node.sh), [tests/nginx-ingress.sh](../tests/nginx-ingress.sh) |
 
 ## Image hardening (SP 800-190, SP 800-53 CM-7 and AC-6)
@@ -46,8 +46,6 @@ CI against every image and variant; a failing check fails the build.
 
 ## Known exceptions
 
-- **`-pqc` tags** use the OpenSSL FIPS provider 3.5.4, which is in CMVP review, **not yet
-  validated**. Use `latest` (3.1.2) where validated cryptography is required.
 - **`debian-fips-java`: bc-fips 2.1.1 has five published vulnerabilities**, fixed in 2.1.2 and
   2.1.3, which are not validated. The image keeps the validated version; each finding and its
   mitigation is in [vex/debian-fips-java.openvex.json](../vex/debian-fips-java.openvex.json).

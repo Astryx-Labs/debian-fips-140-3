@@ -56,10 +56,10 @@ jobs:
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           found=""
-          for ref in debian-fipsbase-bun:latest-pqc debian-fipsbase-bun:latest-pqc-dev \
+          for ref in debian-fipsbase-bun:latest debian-fipsbase-bun:latest-dev \
                      debian-fips-base:latest debian-fips-node:latest debian-fips-python:latest \
                      debian-fips-dotnet:latest debian-fips-java:latest debian-fips-nginx-ingress:latest \
-                     debian-fipsbase-backup:latest-pqc; do
+                     debian-fipsbase-backup:latest; do
             image="ghcr.io/$owner/$ref"
             docker buildx imagetools inspect "$image" >/dev/null 2>&1 || { echo "$image: not published"; continue; }
             hits="$(scripts/trivy-fixable.sh "$image" | paste -sd',' -)"
