@@ -7,7 +7,7 @@
 #   - the controller is compiled by debian-fips-go (Go Cryptographic Module,
 #     GOFIPS140=certified), so its TLS to the Kubernetes API is FIPS;
 #   - NGINX links Debian's OpenSSL, which the base routes through the OpenSSL
-#     FIPS provider (3.1.2 on latest, 3.5.4 with ML-KEM on -pqc);
+#     FIPS provider 3.5.9 (CMVP #5586), including hybrid ML-KEM key exchange;
 #   - the main template defaults to AES-256-GCM for client TLS 1.2, and
 #     fips-tls-policy.conf enforces it for backend TLS (nginx.tmpl.patch).
 # NGINX Agent is not included.

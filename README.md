@@ -29,7 +29,7 @@ attestation and a cosign signature.
 
 | Image | Runtime | Cryptographic module | CMVP status |
 | --- | --- | --- | --- |
-| `debian-fips-base` | glibc + OpenSSL | OpenSSL FIPS provider 3.1.2 | Validated, [#4985](https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/4985) |
+| `debian-fips-base` | glibc + OpenSSL | OpenSSL FIPS provider 3.5.9 | Validated, [#5586](https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5586) |
 | `debian-fips-node` | Node.js 24 | OpenSSL FIPS provider (from the base) | as base |
 | `debian-fips-python` | Python 3.13 (Debian) | OpenSSL FIPS provider (from the base) | as base |
 | `debian-fips-dotnet` | ASP.NET Core 10 / .NET 10 SDK | OpenSSL FIPS provider (from the base) | as base |
@@ -44,12 +44,15 @@ All images are published for `linux/amd64` and `linux/arm64` at
 
 ### Tags
 
-| Tag | Provider | Variant |
-| --- | --- | --- |
-| `latest`, `<version>` | OpenSSL FIPS provider **3.1.2** (validated) | Distroless |
-| `latest-dev`, `<version>-dev` | 3.1.2 | Dev |
-| `latest-pqc`, `<version>-pqc` | OpenSSL FIPS provider **3.5.4**, adds ML-KEM, ML-DSA, SLH-DSA and hybrid PQC TLS. **In CMVP review, not yet validated.** | Distroless |
-| `latest-pqc-dev`, `<version>-pqc-dev` | 3.5.4 | Dev |
+| Tag | Variant |
+| --- | --- |
+| `latest`, `<version>` | Distroless |
+| `latest-dev`, `<version>-dev` | Dev |
+
+Every tag uses the OpenSSL FIPS provider **3.5.9** (FIPS 140-3 validated, CMVP #5586), which
+includes ML-KEM, ML-DSA, SLH-DSA and hybrid post-quantum TLS key exchange. The `-pqc` tags are
+no longer published: their post-quantum algorithms are now in `latest`. Move `latest-pqc` to
+`latest` and `latest-pqc-dev` to `latest-dev`.
 
 Each build is also tagged `YYYYMMDDHHMM-<commit>` (UTC; plus the same suffixes), so you can pin
 a build, and the tags sort in build order.
@@ -60,9 +63,6 @@ For production, pin by digest.
   coreutils, and run as `nonroot` (UID/GID 65532).
 - **Dev** images are Debian trixie-slim with the same FIPS configuration plus bash and apt, and
   the build tools for their language (npm, pip, the .NET SDK, the JDK). They run as root.
-
-The `-pqc` images exist for testing post-quantum cryptography ahead of certification. Don't
-describe them as FIPS 140-3 validated until OpenSSL 3.5.4 receives its certificate.
 
 Approximate sizes (linux/arm64):
 
@@ -86,7 +86,7 @@ is in [docs/compliance.md](docs/compliance.md).
 
 | Standard | Coverage in the images |
 | --- | --- |
-| FIPS 140-3 | Cryptography through CMVP-validated modules (OpenSSL #4985, Go #5247, Bouncy Castle #4943); non-approved algorithms refused. `-pqc` tags use a provider still in CMVP review. |
+| FIPS 140-3 | Cryptography through CMVP-validated modules (OpenSSL #5586, Go #5247, Bouncy Castle #4943); non-approved algorithms refused; the OpenSSL provider is installed with the Approved-mode settings its Security Policy requires. |
 | CJIS Security Policy | FIPS-validated crypto with 256-bit symmetric keys (AES-256-GCM only) for TLS. |
 | NIST SP 800-52r2, 800-131A | TLS 1.2+ only; MD5, SHA-1 signatures and RSA below 2048 bits rejected. |
 | NIST SP 800-190 | Distroless, non-root, no setuid files, pinned sources, vulnerability scanning with daily security rebuilds. |
@@ -167,18 +167,17 @@ CJIS), with the test or file behind each claim, see [docs/compliance.md](docs/co
 
 ## What is enforced
 
-Each item is checked by the [test suite](tests/) against both the distroless and dev variants
-of both provider versions.
+Each item is checked by the [test suite](tests/) against both the distroless and dev variants.
 
 | Image | Checks |
 | --- | --- |
-| base (and every image built on it) | Only the `fips` and `base` OpenSSL providers are loaded; the legacy provider isn't installed. MD5 and RSA-1024 are rejected. TLS 1.0/1.1 are refused; TLS allows only AES-256-GCM. Every Debian package ships its copyright file. `-dev` images include `install-packages`. On `-pqc`: ML-DSA, ML-KEM and hybrid `SecP256r1MLKEM768` TLS. |
+| base (and every image built on it) | Only the `fips` and `base` OpenSSL providers are loaded; the legacy provider isn't installed. MD5 and RSA-1024 are rejected. TLS 1.0/1.1 are refused; TLS allows only AES-256-GCM. Every Debian package ships its copyright file. `-dev` images include `install-packages`. The provider is 3.5.9 with the Security Policy's Approved-mode settings; TLS 1.2 without Extended Master Secret and standalone X25519 are refused. ML-DSA, ML-KEM and hybrid `SecP256r1MLKEM768` and `X25519MLKEM768` TLS work. |
 | node | `crypto.getFips() === 1`. Node refuses to start if the provider can't load. MD5 and ChaCha20-Poly1305 are rejected. TLS negotiates AES-256 and refuses AES-128-only servers. |
 | python | `hashlib`/`hmac` run in OpenSSL; MD5 and BLAKE2 are rejected for security use. `ssl` negotiates AES-256 and refuses AES-128-only servers. The `cryptography` wheel's bundled OpenSSL runs in FIPS mode. |
 | dotnet | MD5, HMAC-MD5 and 3DES encryption are rejected. `SslStream` negotiates AES-256 and refuses AES-128-only servers. |
 | java | The only providers are BCFIPS, BCJSSE and an entropy provider; BC is in approved-only mode. MD5, HMAC-MD5, SHA1PRNG and 3DES encryption are rejected. TLS (BCJSSE) negotiates AES-256 and refuses AES-128-only servers. |
 | go | Binaries build with `GOFIPS140`, run in FIPS mode and reject MD5 on the distroless base. |
-| nginx-ingress | NGINX runs on the system OpenSSL; the controller is built with `GOFIPS140`; every shipped module loads. Client TLS negotiates AES-256 and refuses AES-128-only clients; backend TLS refuses an AES-128-only upstream (502). On `-pqc`: hybrid `X25519MLKEM768`. NGINX binds port 80 as UID 101 with privileged ports restricted. |
+| nginx-ingress | NGINX runs on the system OpenSSL; the controller is built with `GOFIPS140`; every shipped module loads. Client TLS negotiates AES-256 and refuses AES-128-only clients; backend TLS refuses an AES-128-only upstream (502). Client TLS 1.3 negotiates hybrid `X25519MLKEM768`. NGINX binds port 80 as UID 101 with privileged ports restricted. |
 | bun | `node` runs Bun in Node.js compatibility mode, and `#!/usr/bin/env node` launchers work (including distroless). Documents the boundary: `bun` still computes MD5 (see [bun](#bun)). |
 | backup | bash (also `/bin/sh`, with `pipefail`), coreutils, gzip, age (encrypt/decrypt round trip), rclone and the PostgreSQL client tools of one major version; `GODEBUG` is cleared (see [backup](#backup)). |
 | all distroless | No shell; runs as 65532. No setuid/setgid files, no world-writable paths, no `/etc/shadow`. |
@@ -215,7 +214,6 @@ Read these before relying on the images for compliance.
   replaces the AES-256 default for client TLS 1.2, and backend TLS 1.2 is fixed to AES-256-GCM
   regardless of a policy's `ciphers`. The `-dev` variant's `xslt` module links `libgcrypt`, a
   non-validated library used only by EXSLT crypto functions; distroless leaves `xslt` out.
-- **The `-pqc` provider (3.5.4) isn't validated yet** (see [Tags](#tags)).
 - **`-dev` images include apt**, which verifies repository signatures with `sqv` (nettle).
   That's crypto outside the FIPS boundary, used only when packages are installed. apt's TLS
   does run under the FIPS provider: over `https`, repositories whose Release files still list MD5
@@ -238,15 +236,19 @@ log retention, account lockout and the rest of the policy.
 1. Every stage starts from `debian:trixie-slim`, pinned by digest. A builder stage downloads the
    OpenSSL release for the selected provider, checks its pinned SHA-256, and builds it with
    `./Configure enable-fips && make && make install_fips`, the steps the security policy
-   requires.
+   requires. The build accepts only provider versions with an active CMVP certificate.
 2. The `dev` stage keeps Debian's system OpenSSL (3.5.x) and installs `fips.so` into its module
-   directory. OpenSSL supports a newer libcrypto loading an older validated provider.
+   directory. OpenSSL supports a newer libcrypto loading an older validated provider, and the
+   build fails if Debian's libcrypto is older than the provider.
 3. [`openssl.cnf`](images/base/openssl.cnf) activates only the `fips` and `base` providers, sets
    `default_properties = fips=yes`, and sets the system TLS policy (TLS 1.2+, AES-256-GCM only,
    OpenSSL's default key exchange groups).
-4. `fipsinstall -self_test_onload` makes the module run its integrity check and self-tests every
-   time it loads. For 3.5.4, `-pedantic` also rejects operations the policy doesn't approve,
-   such as 3DES encryption, RSA PKCS#1 v1.5 padding and TLS 1.2 without Extended Master Secret.
+4. `fipsinstall -pedantic`, the installation the Security Policy specifies, sets the
+   Approved-mode settings it requires (`security-checks`, `conditional-errors`,
+   `drbg-no-trunc-md`, `tls1-prf-ems-check`), so the module rejects operations the policy
+   doesn't approve, such as 3DES encryption, RSA PKCS#1 v1.5 padding, standalone X25519 and
+   TLS 1.2 without Extended Master Secret. `-self_test_onload` makes it run its integrity check
+   and self-tests every time it loads.
 5. The legacy provider (`legacy.so`: MD4, RC4, DES, ...) is deleted, and a `dpkg` rule keeps
    package upgrades from restoring it.
 6. `OPENSSL_CONF` and `OPENSSL_MODULES` are set, so software that bundles its own OpenSSL 3 (the
@@ -336,7 +338,7 @@ built from its source release following upstream's Debian image, with these diff
   Cryptographic Module.
 - NGINX comes from nginx.org's Debian packages (signing keys checked against their published
   fingerprints) and links Debian's OpenSSL, so client and backend TLS run through the base's FIPS
-  provider. The `-pqc` tags negotiate hybrid ML-KEM key exchange by default.
+  provider, and negotiate hybrid ML-KEM key exchange (`X25519MLKEM768`) by default.
 - [`nginx.tmpl.patch`](images/nginx-ingress/nginx.tmpl.patch) makes the main template default
   `ssl_ciphers` to AES-256-GCM (NGINX's own default allows AES-128 for TLS 1.2) and include
   [`fips-tls-policy.conf`](images/nginx-ingress/fips-tls-policy.conf), which holds backend TLS
@@ -349,7 +351,7 @@ built from its source release following upstream's Debian image, with these diff
 Distroless ships NGINX with the modules the controller loads (`njs`, `otel`, `acme`); `-dev` has
 every upstream module. Both run as UID 101 like upstream, with `cap_net_bind_service` on NGINX
 and the controller, so they bind ports 80 and 443 without root. Deploy with the upstream Helm
-chart or manifests, overriding the image. The maintainer runs the distroless `-pqc` variant as
+chart or manifests, overriding the image. The maintainer runs the distroless variant as
 the ingress of a production k3s cluster.
 
 ### bun
@@ -366,7 +368,7 @@ distroless variant includes `/usr/bin/env`, so npm packages' `#!/usr/bin/env nod
 
 ### backup
 
-Published as `debian-fipsbase-backup` (tags `latest`, `latest-pqc`, `<rclone version>[-pqc]`;
+Published as `debian-fipsbase-backup` (tags `latest`, `<rclone version>`;
 no `-dev` variant) for backup jobs: dump Postgres, encrypt with age, copy with rclone. It is
 assembled from Debian packages onto the distroless base, runs as `nonroot` by default, and has
 no package manager, but it **has a shell on purpose**, so it isn't in the distroless no-shell

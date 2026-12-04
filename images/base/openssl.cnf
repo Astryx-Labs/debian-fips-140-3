@@ -31,7 +31,8 @@ default_properties = fips=yes
 # CJIS Security Policy v6 requires symmetric keys of at least 256 bits for
 # CJI in transit, so only AES-256-GCM is allowed. TLS 1.2 is restricted to
 # ECDHE key exchange for forward secrecy. Key exchange groups keep OpenSSL's
-# defaults, which include the hybrid ML-KEM groups.
+# defaults, which prefer the hybrid X25519MLKEM768 group. The FIPS provider
+# (#5586) approves it as a hybrid KEM and allows X25519 only inside it.
 [ssl_sect]
 system_default = system_default_sect
 

@@ -12,6 +12,19 @@ echo "$providers" | grep -A3 "^  fips" | grep -q 'status: active' || fail "FIPS 
 echo "$providers" | grep -q '^  default' && fail "default provider is loaded"
 pass "only fips and base providers are active"
 
+# The provider must be the CMVP-validated build (3.5.9, certificate #5586),
+# installed with the settings its Security Policy (section 2.4) requires for
+# the Approved mode.
+fips_version="$(echo "$providers" | grep -A2 "^  fips" | sed -n 's/^ *version: //p')"
+[ "$fips_version" = "3.5.9" ] || fail "FIPS provider is $fips_version, not the validated 3.5.9"
+pass "FIPS provider is the validated 3.5.9 (CMVP #5586)"
+
+for setting in security-checks conditional-errors drbg-no-trunc-md tls1-prf-ems-check; do
+  grep -Eq "^ *$setting *= *1 *$" /usr/lib/ssl/fipsmodule.cnf \
+    || fail "fipsmodule.cnf does not set $setting = 1"
+done
+pass "Approved-mode settings are enabled (fipsinstall -pedantic)"
+
 modules_dir="$(openssl version -m | sed -E 's/^MODULESDIR: "(.*)"$/\1/')"
 [ -e "$modules_dir/legacy.so" ] && fail "legacy provider module is installed"
 openssl list -provider legacy -cipher-algorithms >/dev/null 2>&1 \
@@ -67,6 +80,22 @@ negotiated="$(echo Q | openssl s_client -connect 127.0.0.1:8442 -brief 2>&1 \
 [ "$negotiated" = "TLS_AES_256_GCM_SHA384" ] || fail "default TLS negotiated '$negotiated'"
 pass "TLS allows only AES-256-GCM (CJIS 256-bit minimum)"
 
+# Security Policy #5586: TLS 1.2 must use Extended Master Secret (IG D.Q), and
+# X25519 is allowed only inside the hybrid X25519MLKEM768 KEM.
+if echo Q | openssl s_client -connect 127.0.0.1:8442 -tls1_2 -no_ems -brief >/dev/null 2>&1; then
+  fail "TLS 1.2 handshake without Extended Master Secret succeeded"
+fi
+pass "TLS 1.2 without Extended Master Secret is refused"
+
+openssl genpkey -algorithm X25519 >/dev/null 2>&1 && fail "standalone X25519 key generation succeeded"
+if echo Q | openssl s_client -connect 127.0.0.1:8442 -tls1_3 -groups X25519 -brief >/dev/null 2>&1; then
+  fail "TLS 1.3 negotiated standalone X25519"
+fi
+group="$(echo Q | openssl s_client -connect 127.0.0.1:8442 -brief 2>&1 \
+  | sed -n 's/^Negotiated TLS1.3 group: //p')"
+[ "$group" = "X25519MLKEM768" ] || fail "default TLS negotiated group '$group'"
+pass "X25519 only inside the hybrid X25519MLKEM768 (default TLS 1.3 group)"
+
 # Distroless images record packages in status.d. Each one must keep its
 # copyright file, which redistributing its binaries requires.
 if [ -d /var/lib/dpkg/status.d ]; then
@@ -103,42 +132,35 @@ id nonroot >/dev/null 2>&1 || fail "nonroot user missing"
 [ "$(id -u nonroot)" = "65532" ] || fail "nonroot UID is not 65532"
 pass "nonroot user (UID 65532) exists"
 
-fips_version="$(echo "$providers" | grep -A2 "^  fips" | sed -n 's/^ *version: //p')"
-if [ "$(printf '%s\n3.5\n' "$fips_version" | sort -V | head -n1)" = "3.5" ]; then
-  openssl genpkey -algorithm ML-DSA-65 -out "$tmp/mldsa.key" \
-    || fail "ML-DSA-65 key generation failed"
-  echo test > "$tmp/msg"
-  if ! {
-    openssl pkeyutl -sign -rawin -inkey "$tmp/mldsa.key" -in "$tmp/msg" -out "$tmp/sig" &&
-      openssl pkeyutl -verify -rawin -inkey "$tmp/mldsa.key" -in "$tmp/msg" \
-        -sigfile "$tmp/sig" >/dev/null
-  }; then
-    fail "ML-DSA-65 sign/verify failed"
-  fi
-  pass "ML-DSA-65 sign/verify works"
-
-  if ! {
-    openssl genpkey -algorithm ML-KEM-768 -out "$tmp/mlkem.key" &&
-      openssl pkeyutl -encap -inkey "$tmp/mlkem.key" -out "$tmp/ct" -secret "$tmp/ss1" &&
-      openssl pkeyutl -decap -inkey "$tmp/mlkem.key" -in "$tmp/ct" -secret "$tmp/ss2" &&
-      cmp -s "$tmp/ss1" "$tmp/ss2"
-  }; then
-    fail "ML-KEM-768 encap/decap failed"
-  fi
-  pass "ML-KEM-768 encap/decap works"
-
-  openssl s_server -quiet -accept 127.0.0.1:8443 -cert "$tmp/tls.crt" -key "$tmp/tls.key" \
-    -tls1_3 -groups SecP256r1MLKEM768 >/dev/null 2>&1 &
-  server_pids="$server_pids $!"
-  sleep 1
-  handshake="$(echo Q | openssl s_client -connect 127.0.0.1:8443 -tls1_3 \
-    -groups SecP256r1MLKEM768 -brief 2>&1)" || fail "hybrid PQC TLS handshake failed: $handshake"
-  echo "$handshake" | grep -q 'SecP256r1MLKEM768' || fail "TLS did not negotiate SecP256r1MLKEM768"
-  pass "TLS 1.3 negotiates hybrid SecP256r1MLKEM768"
-else
-  openssl genpkey -algorithm ML-KEM-768 >/dev/null 2>&1 \
-    && fail "ML-KEM available from a pre-3.5 FIPS provider"
-  pass "FIPS provider $fips_version has no PQC (expected)"
+openssl genpkey -algorithm ML-DSA-65 -out "$tmp/mldsa.key" \
+  || fail "ML-DSA-65 key generation failed"
+echo test > "$tmp/msg"
+if ! {
+  openssl pkeyutl -sign -rawin -inkey "$tmp/mldsa.key" -in "$tmp/msg" -out "$tmp/sig" &&
+    openssl pkeyutl -verify -rawin -inkey "$tmp/mldsa.key" -in "$tmp/msg" \
+      -sigfile "$tmp/sig" >/dev/null
+}; then
+  fail "ML-DSA-65 sign/verify failed"
 fi
+pass "ML-DSA-65 sign/verify works"
+
+if ! {
+  openssl genpkey -algorithm ML-KEM-768 -out "$tmp/mlkem.key" &&
+    openssl pkeyutl -encap -inkey "$tmp/mlkem.key" -out "$tmp/ct" -secret "$tmp/ss1" &&
+    openssl pkeyutl -decap -inkey "$tmp/mlkem.key" -in "$tmp/ct" -secret "$tmp/ss2" &&
+    cmp -s "$tmp/ss1" "$tmp/ss2"
+}; then
+  fail "ML-KEM-768 encap/decap failed"
+fi
+pass "ML-KEM-768 encap/decap works"
+
+openssl s_server -quiet -accept 127.0.0.1:8443 -cert "$tmp/tls.crt" -key "$tmp/tls.key" \
+  -tls1_3 -groups SecP256r1MLKEM768 >/dev/null 2>&1 &
+server_pids="$server_pids $!"
+sleep 1
+handshake="$(echo Q | openssl s_client -connect 127.0.0.1:8443 -tls1_3 \
+  -groups SecP256r1MLKEM768 -brief 2>&1)" || fail "hybrid PQC TLS handshake failed: $handshake"
+echo "$handshake" | grep -q 'SecP256r1MLKEM768' || fail "TLS did not negotiate SecP256r1MLKEM768"
+pass "TLS 1.3 negotiates hybrid SecP256r1MLKEM768"
 
 echo "All FIPS checks passed."
