@@ -351,7 +351,10 @@ built from its source release following upstream's Debian image, with these diff
 Distroless ships NGINX with the modules the controller loads (`njs`, `otel`, `acme`); `-dev` has
 every upstream module. Both run as UID 101 like upstream, with `cap_net_bind_service` on NGINX
 and the controller, so they bind ports 80 and 443 without root. Deploy with the upstream Helm
-chart or manifests, overriding the image. The maintainer runs the distroless variant as
+chart or manifests, overriding the image, or with
+[`fips-nginx-ingress`](docs/chart.md), a signed Helm chart published with every build
+(`oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress`): F5's chart, unmodified, with this image
+and the maintainer's production defaults. The maintainer runs the distroless variant as
 the ingress of a production k3s cluster.
 
 ### bun
@@ -406,7 +409,9 @@ distroless image plus busybox and the `openssl` CLI.
   applied). On `main`, images are published with SBOMs, provenance attestations and cosign
   signatures, a GitHub Release records the build with signed SBOMs, and the registry keeps the
   40 newest tagged images per package (at least the 10 most recent builds, matching the 10
-  build releases).
+  build releases). Each publish also pushes the [`fips-nginx-ingress`](docs/chart.md) Helm
+  chart for that build's NGINX Ingress image, signed with cosign; every run lints it and renders
+  it with production's values.
 - [security-updates.yml](.github/workflows/security-updates.yml) checks daily (except Mondays,
   when the weekly build runs) whether Debian has published a security update for a package in
   the images, and if so rebuilds them with a fresh `apt-get upgrade`, so Debian security fixes

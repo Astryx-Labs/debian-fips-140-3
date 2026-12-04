@@ -1,0 +1,33 @@
+{{- /*
+Origin lockdown for the controller pods; see ciliumNetworkPolicy in values.yaml.
+The endpoint selector is F5's selector labels for the controller, so it always
+matches the pods the nginx-ingress dependency renders.
+*/ -}}
+{{- with .Values.ciliumNetworkPolicy }}
+{{- if .enabled }}
+{{- $nic := index $.Values "nginx-ingress" }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- if $nic.controller.selectorLabels }}
+      {{- toYaml $nic.controller.selectorLabels | nindent 6 }}
+      {{- else }}
+      app.kubernetes.io/name: {{ default "nginx-ingress" $nic.nameOverride | trunc 63 | trimSuffix "-" }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      {{- end }}
+  ingress:
+    {{- with .fromEntities }}
+    - fromEntities:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with .fromCIDR }}
+    - fromCIDR:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+{{- end }}
+{{- end }}

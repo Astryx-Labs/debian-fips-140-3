@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "fips-nginx-ingress values",
+  "description": "This chart's own values. Values under nginx-ingress are validated by F5's chart schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {
+      "type": "object"
+    },
+    "nginx-ingress": {
+      "type": "object"
+    },
+    "ciliumNetworkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "name"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 253
+        },
+        "fromEntities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fromCIDR": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

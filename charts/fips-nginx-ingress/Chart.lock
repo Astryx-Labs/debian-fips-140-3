@@ -1,0 +1,6 @@
+dependencies:
+- name: nginx-ingress
+  repository: https://helm.nginx.com/stable
+  version: 2.7.3
+digest: sha256:63656a11a69ea26e353cec4ef0788977729542da99c9d2d14315282caec5963f
+generated: "2026-12-04T11:34:40.510003-06:00"
