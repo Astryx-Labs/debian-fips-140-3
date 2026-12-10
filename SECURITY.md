@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub's private vulnerability reporting](https://github.com/worlddrknss/debian-fips-140-3/security/advisories/new),
+[GitHub's private vulnerability reporting](https://github.com/Astryx-Labs/debian-fips-140-3/security/advisories/new),
 not in a public issue. Include the affected image and tag (or digest), and steps to reproduce.
 
 This is a volunteer-maintained project. You can expect an acknowledgement within a week; fixes

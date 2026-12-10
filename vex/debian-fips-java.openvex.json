@@ -1,6 +1,6 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "https://github.com/worlddrknss/debian-fips-140-3/vex/debian-fips-java.openvex.json",
+  "@id": "https://github.com/Astryx-Labs/debian-fips-140-3/vex/debian-fips-java.openvex.json",
   "author": "debian-fips-140-3 maintainers",
   "timestamp": "2026-09-25T00:00:00Z",
   "version": 1,
@@ -14,7 +14,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/worlddrknss/debian-fips-java",
+          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/astryx-labs/debian-fips-java",
           "subcomponents": [
             {
               "@id": "pkg:maven/org.bouncycastle/bc-fips@2.1.1"
@@ -35,7 +35,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/worlddrknss/debian-fips-java",
+          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/astryx-labs/debian-fips-java",
           "subcomponents": [
             {
               "@id": "pkg:maven/org.bouncycastle/bc-fips@2.1.1"
@@ -56,7 +56,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/worlddrknss/debian-fips-java",
+          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/astryx-labs/debian-fips-java",
           "subcomponents": [
             {
               "@id": "pkg:maven/org.bouncycastle/bc-fips@2.1.1"
@@ -77,7 +77,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/worlddrknss/debian-fips-java",
+          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/astryx-labs/debian-fips-java",
           "subcomponents": [
             {
               "@id": "pkg:maven/org.bouncycastle/bc-fips@2.1.1"
@@ -98,7 +98,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/worlddrknss/debian-fips-java",
+          "@id": "pkg:oci/debian-fips-java?repository_url=ghcr.io/astryx-labs/debian-fips-java",
           "subcomponents": [
             {
               "@id": "pkg:maven/org.bouncycastle/bc-fips@2.1.1"

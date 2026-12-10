@@ -13,7 +13,7 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
 - `fips-nginx-ingress` ([docs/chart.md](docs/chart.md)): a Helm chart wrapping F5's
   `nginx-ingress` chart 2.7.3 (vendored, pinned by SHA-256) with the FIPS image and production
   defaults, including a CiliumNetworkPolicy. Every publishing build pushes it to
-  `oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress` as `<F5 version>-fips.<YYYYMMDDHHMM>`,
+  `oci://ghcr.io/astryx-labs/charts/fips-nginx-ingress` as `<F5 version>-fips.<YYYYMMDDHHMM>`,
   signed with cosign keyless; every run lints and renders it. A `chart_tag` dispatch publishes
   it for an existing build.
 - `debian-fipsbase-backup` (`images/backup`): rclone (pinned release), age and the PostgreSQL
@@ -55,6 +55,9 @@ get `build-YYYYMMDDHHMM-<sha>` releases with signed SBOMs rather than changelog 
 
 ### Changed
 
+- The repository moved to the Astryx Labs organization. Images and the chart now publish to
+  `ghcr.io/astryx-labs/`, and signatures and attestations name
+  `github.com/Astryx-Labs/debian-fips-140-3`. `ghcr.io/worlddrknss/` is no longer updated.
 - **`latest` now uses the OpenSSL 3.5.9 FIPS provider** (FIPS 140-3 validated, CMVP #5586),
   replacing 3.1.2 (#4985). It adds ML-KEM, ML-DSA, SLH-DSA and hybrid post-quantum TLS
   (`X25519MLKEM768` by default) to every image. The provider is installed with

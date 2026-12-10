@@ -101,7 +101,7 @@ ARG APT_REFRESH=""
 
 LABEL org.opencontainers.image.title="debian-fips-base" \
       org.opencontainers.image.description="Debian slim with OpenSSL routed through the OpenSSL ${OPENSSL_FIPS_VERSION} FIPS provider (dev variant: shell and apt)" \
-      org.opencontainers.image.source="https://github.com/worlddrknss/debian-fips-140-3" \
+      org.opencontainers.image.source="https://github.com/Astryx-Labs/debian-fips-140-3" \
       fips.openssl.provider.version="${OPENSSL_FIPS_VERSION}" \
       fips.openssl.provider.cmvp="${OPENSSL_FIPS_CMVP}" \
       fips.apt.refresh="${APT_REFRESH}"
@@ -215,7 +215,7 @@ ARG OPENSSL_FIPS_CMVP
 
 LABEL org.opencontainers.image.title="debian-fips-base" \
       org.opencontainers.image.description="Distroless Debian with OpenSSL routed through the OpenSSL ${OPENSSL_FIPS_VERSION} FIPS provider" \
-      org.opencontainers.image.source="https://github.com/worlddrknss/debian-fips-140-3" \
+      org.opencontainers.image.source="https://github.com/Astryx-Labs/debian-fips-140-3" \
       fips.openssl.provider.version="${OPENSSL_FIPS_VERSION}" \
       fips.openssl.provider.cmvp="${OPENSSL_FIPS_CMVP}"
 

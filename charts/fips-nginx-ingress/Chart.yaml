@@ -2,7 +2,7 @@ apiVersion: v2
 name: fips-nginx-ingress
 description: >-
   F5's NGINX Ingress Controller chart with the FIPS image
-  (ghcr.io/worlddrknss/debian-fips-nginx-ingress) and our production defaults
+  (ghcr.io/astryx-labs/debian-fips-nginx-ingress) and our production defaults
 type: application
 # Set at publish time, never by hand: <F5 chart version>-fips.<YYYYMMDDHHMM of
 # the image build> (scripts/chart.sh, docs/chart.md). This baseline is only
@@ -12,9 +12,9 @@ version: 2.7.3-fips.0
 # (YYYYMMDDHHMM-<commit>). Informational until then.
 appVersion: "0"
 kubeVersion: ">= 1.25.0-0"
-home: https://github.com/worlddrknss/debian-fips-140-3
+home: https://github.com/Astryx-Labs/debian-fips-140-3
 sources:
-  - https://github.com/worlddrknss/debian-fips-140-3/tree/main/charts/fips-nginx-ingress
+  - https://github.com/Astryx-Labs/debian-fips-140-3/tree/main/charts/fips-nginx-ingress
   - https://github.com/nginx/kubernetes-ingress/tree/v5.6.3/charts/nginx-ingress
 keywords:
   - ingress
