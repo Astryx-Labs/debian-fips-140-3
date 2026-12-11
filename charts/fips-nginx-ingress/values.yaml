@@ -11,7 +11,7 @@
 nginx-ingress:
   controller:
     image:
-      repository: ghcr.io/worlddrknss/debian-fips-nginx-ingress
+      repository: ghcr.io/astryx-labs/debian-fips-nginx-ingress
       # The image build tag. Left empty in git; scripts/chart.sh package sets it
       # to the build the chart is published with (the chart's appVersion,
       # YYYYMMDDHHMM-<commit>), so each chart version deploys exactly that

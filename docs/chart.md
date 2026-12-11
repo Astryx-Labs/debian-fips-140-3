@@ -6,7 +6,7 @@ official `nginx-ingress` chart, unmodified, as a dependency, plus our defaults a
 of our own.
 
 - **Source:** [`charts/fips-nginx-ingress/`](../charts/fips-nginx-ingress/).
-- **Published:** `oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress`, one version per image
+- **Published:** `oci://ghcr.io/astryx-labs/charts/fips-nginx-ingress`, one version per image
   build, signed with cosign (keyless, from [build.yml](../.github/workflows/build.yml)).
 - **Checks and packaging:** [`scripts/chart.sh`](../scripts/chart.sh) (`version`, `check`,
   `package`). CI and local runs use the same script.
@@ -99,11 +99,11 @@ Set `HELM=/path/to/helm` to choose the binary (CI pins Helm v4.3.2 by checksum,
   1. checks that `debian-fips-nginx-ingress:<build>` carries this workflow's cosign
      signature from `main`;
   2. packages the chart (`scripts/chart.sh package`);
-  3. pushes it to `oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress`, unless that version
+  3. pushes it to `oci://ghcr.io/astryx-labs/charts/fips-nginx-ingress`, unless that version
      already exists; only a "not found" answer counts as unpublished, any other registry error
      fails the job;
   4. signs the pushed digest with cosign, keylessly, unless it's already signed. The identity is
-     `https://github.com/worlddrknss/debian-fips-140-3/.github/workflows/build.yml@refs/heads/main`
+     `https://github.com/Astryx-Labs/debian-fips-140-3/.github/workflows/build.yml@refs/heads/main`
      with issuer `https://token.actions.githubusercontent.com`, the same identity as the images.
 
 Published versions are immutable: a version is never pushed twice. A change under `charts/`
@@ -128,10 +128,10 @@ gh workflow run build.yml --ref main -f chart_tag=202612041546-2d785da
 ### Verifying a chart
 
 ```sh
-cosign verify ghcr.io/worlddrknss/charts/fips-nginx-ingress:2.7.3-fips.202612041546 \
+cosign verify ghcr.io/astryx-labs/charts/fips-nginx-ingress:2.7.3-fips.202612041546 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/worlddrknss/debian-fips-140-3/.github/workflows/build.yml@refs/heads/main
-helm show chart oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress --version 2.7.3-fips.202612041546
+  --certificate-identity https://github.com/Astryx-Labs/debian-fips-140-3/.github/workflows/build.yml@refs/heads/main
+helm show chart oci://ghcr.io/astryx-labs/charts/fips-nginx-ingress --version 2.7.3-fips.202612041546
 ```
 
 Flux verifies the same signature with an `OCIRepository`'s `verify` (provider `cosign`,
