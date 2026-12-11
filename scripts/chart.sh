@@ -93,7 +93,7 @@ check() {
   "$HELM" template nginx-ingress "$CHART" --namespace infrastructure --include-crds \
     --set "nginx-ingress.controller.image.tag=$tag$FLAVOR" > "$rendered"
   check_selector "$rendered"
-  grep -q "image: ghcr.io/worlddrknss/debian-fips-nginx-ingress:$tag$FLAVOR\$" "$rendered" \
+  grep -q "image: ghcr.io/astryx-labs/debian-fips-nginx-ingress:$tag$FLAVOR\$" "$rendered" \
     || { echo "the rendered Deployment doesn't run debian-fips-nginx-ingress:$tag$FLAVOR" >&2; return 1; }
   grep -q '^kind: CiliumNetworkPolicy$' "$rendered" \
     || { echo "the CiliumNetworkPolicy isn't rendered" >&2; return 1; }

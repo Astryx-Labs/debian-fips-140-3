@@ -1,7 +1,7 @@
 # debian-fips-140-3
 
-[![build](https://github.com/worlddrknss/debian-fips-140-3/actions/workflows/build.yml/badge.svg)](https://github.com/worlddrknss/debian-fips-140-3/actions/workflows/build.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/worlddrknss/debian-fips-140-3/badge)](https://scorecard.dev/viewer/?uri=github.com/worlddrknss/debian-fips-140-3)
+[![build](https://github.com/Astryx-Labs/debian-fips-140-3/actions/workflows/build.yml/badge.svg)](https://github.com/Astryx-Labs/debian-fips-140-3/actions/workflows/build.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Astryx-Labs/debian-fips-140-3/badge)](https://scorecard.dev/viewer/?uri=github.com/Astryx-Labs/debian-fips-140-3)
 
 Debian trixie container images for Go, Node.js, Python, .NET, Java and the F5 NGINX Ingress
 Controller whose cryptography runs
@@ -40,7 +40,8 @@ attestation and a cosign signature.
 | `debian-fipsbase-backup` | rclone, age, PostgreSQL 17 client, bash | **None for age or rclone** (Go, not validated); `pg_dump`/`psql` use the base's OpenSSL FIPS provider | n/a / as base |
 
 All images are published for `linux/amd64` and `linux/arm64` at
-`ghcr.io/worlddrknss/<image>`.
+`ghcr.io/astryx-labs/<image>`. Images published before December 2026 at
+`ghcr.io/worlddrknss/<image>` no longer receive updates; switch to the `astryx-labs` path.
 
 ### Tags
 
@@ -103,12 +104,12 @@ rest (see [docs/compliance.md](docs/compliance.md#deployer-responsibilities) and
 Build in a `-dev` image, ship on distroless:
 
 ```dockerfile
-FROM ghcr.io/worlddrknss/debian-fips-node:latest-dev AS build
+FROM ghcr.io/astryx-labs/debian-fips-node:latest-dev AS build
 WORKDIR /app
 COPY . .
 RUN npm ci && npm run build
 
-FROM ghcr.io/worlddrknss/debian-fips-node:latest
+FROM ghcr.io/astryx-labs/debian-fips-node:latest
 COPY --from=build --chown=65532:65532 /app /app
 CMD ["node", "/app/server.js"]
 ```
@@ -126,12 +127,12 @@ and records them in `/var/lib/dpkg/status.d/` so scanners and SBOMs still see th
 packages in a `-dev` stage, collect them, and copy the result onto the distroless image:
 
 ```dockerfile
-FROM ghcr.io/worlddrknss/debian-fips-node:latest-dev AS rootfs
+FROM ghcr.io/astryx-labs/debian-fips-node:latest-dev AS rootfs
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
  && install-packages /rootfs fontconfig fontconfig-config libfontconfig1 fonts-dejavu-core
 
-FROM ghcr.io/worlddrknss/debian-fips-node:latest
+FROM ghcr.io/astryx-labs/debian-fips-node:latest
 COPY --from=rootfs /rootfs/ /
 ```
 
@@ -142,22 +143,22 @@ List every package the files need, including dependencies not already in the dis
 
 ```sh
 # Build provenance, signed through GitHub's Sigstore instance
-gh attestation verify oci://ghcr.io/worlddrknss/debian-fips-base:latest --owner worlddrknss
+gh attestation verify oci://ghcr.io/astryx-labs/debian-fips-base:latest --owner Astryx-Labs
 
 # Image signature (cosign keyless, logged in Sigstore's public transparency log)
-cosign verify ghcr.io/worlddrknss/debian-fips-base:latest \
+cosign verify ghcr.io/astryx-labs/debian-fips-base:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/worlddrknss/debian-fips-140-3/'
+  --certificate-identity-regexp '^https://github.com/Astryx-Labs/debian-fips-140-3/'
 
 # SBOM (SPDX) attached at build time
-docker buildx imagetools inspect ghcr.io/worlddrknss/debian-fips-base:latest \
+docker buildx imagetools inspect ghcr.io/astryx-labs/debian-fips-base:latest \
   --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
 
 # Which FIPS module an image uses
-docker inspect ghcr.io/worlddrknss/debian-fips-base:latest --format '{{ json .Config.Labels }}'
+docker inspect ghcr.io/astryx-labs/debian-fips-base:latest --format '{{ json .Config.Labels }}'
 ```
 
-Every published build also gets a [GitHub Release](https://github.com/worlddrknss/debian-fips-140-3/releases)
+Every published build also gets a [GitHub Release](https://github.com/Astryx-Labs/debian-fips-140-3/releases)
 listing each image's digest and FIPS module, with SPDX SBOMs attached, each with a Sigstore
 bundle (`<sbom>.sigstore.json`) to verify it with `cosign verify-blob`. The status of known
 vulnerabilities that remain in an image is recorded as OpenVEX in [vex/](vex/).
@@ -314,12 +315,12 @@ A Go toolchain image (one variant), downloaded and pinned by checksum. Go progra
 static binaries that need no Go runtime, so their distroless image is `debian-fips-base`:
 
 ```dockerfile
-FROM ghcr.io/worlddrknss/debian-fips-go:latest AS build
+FROM ghcr.io/astryx-labs/debian-fips-go:latest AS build
 WORKDIR /src
 COPY . .
 RUN go build -o /out/app .
 
-FROM ghcr.io/worlddrknss/debian-fips-base:latest
+FROM ghcr.io/astryx-labs/debian-fips-base:latest
 COPY --from=build /out/app /app
 CMD ["/app"]
 ```
@@ -353,7 +354,7 @@ every upstream module. Both run as UID 101 like upstream, with `cap_net_bind_ser
 and the controller, so they bind ports 80 and 443 without root. Deploy with the upstream Helm
 chart or manifests, overriding the image, or with
 [`fips-nginx-ingress`](docs/chart.md), a signed Helm chart published with every build
-(`oci://ghcr.io/worlddrknss/charts/fips-nginx-ingress`): F5's chart, unmodified, with this image
+(`oci://ghcr.io/astryx-labs/charts/fips-nginx-ingress`): F5's chart, unmodified, with this image
 and the maintainer's production defaults. The maintainer runs the distroless variant as
 the ingress of a production k3s cluster.
 

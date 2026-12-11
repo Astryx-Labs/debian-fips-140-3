@@ -25,7 +25,7 @@ CI against every image and variant; a failing check fails the build.
 | Least privilege (AC-6) | Runtime images run as `nonroot` (UID 65532). | Tested: [tests/base.sh](../tests/base.sh); Dockle CIS-DI-0001 |
 | No privilege escalation paths | No setuid/setgid files, no world-writable paths, no `/etc/shadow` in distroless images. | Tested: [tests/base.sh](../tests/base.sh) |
 | CIS Docker Benchmark | Dockle runs on every image in CI; any WARN or FATAL finding on a runtime image fails the build. | [scripts/dockle-images.sh](../scripts/dockle-images.sh) |
-| No embedded secrets (800-190 §4.1.4) | Images contain no credentials; the SBOM of every image is published. | [GitHub Releases](https://github.com/worlddrknss/debian-fips-140-3/releases) (SPDX SBOMs) |
+| No embedded secrets (800-190 §4.1.4) | Images contain no credentials; the SBOM of every image is published. | [GitHub Releases](https://github.com/Astryx-Labs/debian-fips-140-3/releases) (SPDX SBOMs) |
 
 ## Vulnerability management (SP 800-53 RA-5, SI-2; SP 800-190 §4.1.1)
 
