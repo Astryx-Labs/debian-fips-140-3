@@ -269,8 +269,9 @@ run_check "rclone" check_8
 {
   if [ -s "$changes" ]; then sed 's/^/- /' "$changes"; else echo "All pins are current."; fi
   if [ "${#skipped[@]}" -gt 0 ]; then
+    list="$(IFS=,; echo "${skipped[*]}")"
     echo
-    echo "Not checked this run (upstream failed): $(IFS=,; echo "${skipped[*]}" | sed 's/,/, /g')."
+    echo "Not checked this run (upstream failed): ${list//,/, }."
   fi
 } | tee "$summary"
 if [ "${#skipped[@]}" -gt 0 ] && [ -n "${SKIPPED_FILE:-}" ]; then
