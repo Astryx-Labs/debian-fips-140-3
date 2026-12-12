@@ -25,6 +25,7 @@ jobs:
       - name: Update pins
         env:
           GH_TOKEN: ${{ github.token }}
+          SKIPPED_FILE: ${{ runner.temp }}/skipped
         run: scripts/update-pins.sh "$RUNNER_TEMP/changes.md"
 
       # One branch and one pull request: a newer update replaces the open one.
@@ -82,5 +83,16 @@ jobs:
           done
           if [ "$approved" -eq 0 ]; then
             echo "::error::No pull request runs were waiting for approval; the pin update can't merge."
+            exit 1
+          fi
+
+      # A check whose upstream failed keeps its pin and the rest still update
+      # (see run_check in the script). The run still fails afterwards, so the
+      # automation alert stays open until every check succeeds.
+      - name: Fail if a check was skipped
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/skipped" ]; then
+            echo "::error::Skipped (upstream failed): $(paste -sd, "$RUNNER_TEMP/skipped" | sed 's/,/, /g')"
             exit 1
           fi
