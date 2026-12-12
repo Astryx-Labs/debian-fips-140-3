@@ -43,6 +43,17 @@ set_checksum() {
   sed -i -E "s/^( *${label}\) [a-z_0-9]+=)[0-9a-f]+/\1$3/" "$1"
 }
 
+# Retries transient failures and rate limits (curl retries 429 and 5xx).
+curl() { command curl --retry 4 --retry-delay 15 "$@"; }
+
+# github_api PATH: a GitHub REST call, authenticated when GH_TOKEN is set.
+# Anonymous calls from shared Actions runners hit GitHub's rate limit.
+github_api() {
+  local auth=()
+  [ -z "${GH_TOKEN:-}" ] || auth=(-H "Authorization: Bearer $GH_TOKEN")
+  curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/$1"
+}
+
 sha256_of() { curl -fsSL "$1" | sha256sum | cut -d' ' -f1; }
 
 # --- Debian base digest -----------------------------------------------------
@@ -99,7 +110,7 @@ fi
 
 # --- Bun ---------------------------------------------------------------------
 current="$(bake_var BUN_VERSION)"
-latest="$(curl -fsSL https://api.github.com/repos/oven-sh/bun/releases/latest | jq -r .tag_name | sed 's/^bun-v//')"
+latest="$(github_api repos/oven-sh/bun/releases/latest | jq -r .tag_name | sed 's/^bun-v//')"
 if [ "$current" != "$latest" ]; then
   sums="$(curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v$latest/SHASUMS256.txt")"
   replace_version "$current" "$latest" docker-bake.hcl images/bun/Dockerfile
@@ -151,7 +162,7 @@ done
 # the pull request.
 current="$(bake_var NIC_VERSION)"
 current_nginx="$(bake_var NGINX_VERSION)"
-latest="$(curl -fsSL https://api.github.com/repos/nginx/kubernetes-ingress/releases/latest \
+latest="$(github_api repos/nginx/kubernetes-ingress/releases/latest \
   | jq -r .tag_name | sed 's/^v//')"
 if [ "${latest%%.*}" = "${current%%.*}" ] && [ "$current" != "$latest" ]; then
   latest_nginx="$(curl -fsSL "https://raw.githubusercontent.com/nginx/kubernetes-ingress/v$latest/build/Dockerfile" \
@@ -169,7 +180,7 @@ fi
 # --- rclone (backup image) ---------------------------------------------------
 # Checksums from the release's SHA256SUMS; COPYING is pinned too.
 current="$(bake_var RCLONE_VERSION)"
-latest="$(curl -fsSL https://api.github.com/repos/rclone/rclone/releases/latest | jq -r .tag_name | sed 's/^v//')"
+latest="$(github_api repos/rclone/rclone/releases/latest | jq -r .tag_name | sed 's/^v//')"
 if [ -n "$latest" ] && [ "$latest" != null ] && [ "$current" != "$latest" ]; then
   sums="$(curl -fsSL "https://github.com/rclone/rclone/releases/download/v$latest/SHA256SUMS")"
   replace_version "$current" "$latest" docker-bake.hcl images/backup/Dockerfile
