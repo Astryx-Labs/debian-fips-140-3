@@ -161,16 +161,20 @@ if [ "$current" != "$latest" ] || [ "$current_sdk" != "$latest_sdk" ]; then
 fi
 
 # --- Bouncy Castle TLS and util jars (same minor; bc-fips never) -------------
+# Google's Maven Central mirror: repo1.maven.org rate-limits shared runners
+# (429). The jars are byte-identical, so the checksums match the Dockerfile's
+# download from repo1.
+MAVEN=https://maven-central.storage-download.googleapis.com/maven2
 for artifact in bctls-fips bcutil-fips; do
   var="$(echo "$artifact" | tr 'a-z-' 'A-Z_')_VERSION"
   current="$(grep -oE "^ARG ${var}=[0-9.]+" images/java/Dockerfile | cut -d= -f2)"
-  latest="$(curl -fsSL "https://repo1.maven.org/maven2/org/bouncycastle/$artifact/maven-metadata.xml" \
+  latest="$(curl -fsSL "$MAVEN/org/bouncycastle/$artifact/maven-metadata.xml" \
     | grep -oE "<version>${current%.*}\.[0-9]+</version>" | sed -E 's/<\/?version>//g' | sort -V | tail -n1)"
   if [ -n "$latest" ] && [ "$current" != "$latest" ]; then
     sed -i "s/^ARG ${var}=${current}$/ARG ${var}=${latest}/" images/java/Dockerfile
     replace_version "$current) " "$latest) " images/java/Dockerfile
     set_checksum images/java/Dockerfile "$latest" \
-      "$(sha256_of "https://repo1.maven.org/maven2/org/bouncycastle/$artifact/$latest/$artifact-$latest.jar")"
+      "$(sha256_of "$MAVEN/org/bouncycastle/$artifact/$latest/$artifact-$latest.jar")"
     changes+=("$artifact $current → $latest")
   fi
 done
