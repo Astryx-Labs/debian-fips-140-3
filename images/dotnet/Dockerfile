@@ -16,7 +16,7 @@
 ARG BASE_IMAGE=debian-fips-base:latest
 ARG BASE_DEV_IMAGE=debian-fips-base:latest-dev
 ARG BASE_TEST_IMAGE=debian-fips-base:test
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the ASP.NET Core runtime and the SDK.
@@ -25,8 +25,8 @@ FROM ${DEBIAN_IMAGE} AS dotnet-download
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG DOTNET_VERSION=10.0.15
-ARG DOTNET_SDK_VERSION=10.0.404
+ARG DOTNET_VERSION=10.0.16
+ARG DOTNET_SDK_VERSION=10.0.405
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -39,13 +39,13 @@ RUN case "${TARGETARCH}" in \
       *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && case "${DOTNET_VERSION}-${rid}" in \
-      10.0.15-x64) runtime_sha512=704751c6d671b720935a18849e8f10cdb6938549e9cf25493050ebc838a95eb5cb1caa9936d2edae3b85c5975778ed926e9b736e3a2582d861411babba3229c3 ;; \
-      10.0.15-arm64) runtime_sha512=1d82a6822871c0e750d2d3d3b9b27657d24a2083eb999c2f78b39b0cd10862178cb2c6d21f941579cd521baf5738a78d3378e5754c5895a93d7546135eb40ec6 ;; \
+      10.0.16-x64) runtime_sha512=83b3fb5c730d118e3dfc23b3ec3bc52b3340bf793a73ed16c1e4d15fc8baf85ebe4b4d52f5ca2dc542dda67a55c060bc8911204ba2f3217d4b644b966cf1aa72 ;; \
+      10.0.16-arm64) runtime_sha512=8f7b6d3350e9c7387fa55dc8deb19c8a797462714d38343f016ef6c388cc78c38bc9fc5dfa5e317f2098dcd968a43dd1792dfdcdf25d29bd1587e6b1fbd3d0f6 ;; \
       *) echo "Unsupported DOTNET_VERSION/arch: ${DOTNET_VERSION}/${rid}" >&2; exit 1 ;; \
     esac \
  && case "${DOTNET_SDK_VERSION}-${rid}" in \
-      10.0.404-x64) sdk_sha512=577d0eb17fec33d029104c5c63a1ab0accc3e28776274abef2218dbac5af18d2109b5406d26b31d76f5c245215e3ba0926a94c20246c672c41847c9e1eb1dc50 ;; \
-      10.0.404-arm64) sdk_sha512=3533a3869da219cac45c567aadac3d8e96cdf1c6a04fe1c1d5fdeefea5d45af8424488f0144730d11b4a751f7ad546fb11e4c2b2725cd8401efee726711f8f11 ;; \
+      10.0.405-x64) sdk_sha512=04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 ;; \
+      10.0.405-arm64) sdk_sha512=edd11c67120c01ca567547f5eaf018fbff6dad7f3bf09b2528b81f4e52c99aec931be3a486552578b988937ef3fabf7a097e9d9fdc91473c79503ae3cee8d7bb ;; \
       *) echo "Unsupported DOTNET_SDK_VERSION/arch: ${DOTNET_SDK_VERSION}/${rid}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/runtime.tar.gz \
@@ -64,8 +64,8 @@ RUN case "${TARGETARCH}" in \
 # ---------------------------------------------------------------------------
 FROM ${BASE_DEV_IMAGE} AS dev
 
-ARG DOTNET_VERSION=10.0.15
-ARG DOTNET_SDK_VERSION=10.0.404
+ARG DOTNET_VERSION=10.0.16
+ARG DOTNET_SDK_VERSION=10.0.405
 
 LABEL org.opencontainers.image.title="debian-fips-dotnet" \
       org.opencontainers.image.description=".NET SDK ${DOTNET_SDK_VERSION} (runtime ${DOTNET_VERSION}) with cryptography through the OpenSSL FIPS provider (dev variant: shell and apt)"
@@ -102,7 +102,7 @@ COPY --from=dotnet-download /runtime/ /rootfs/usr/share/dotnet/
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE} AS runtime
 
-ARG DOTNET_VERSION=10.0.15
+ARG DOTNET_VERSION=10.0.16
 
 LABEL org.opencontainers.image.title="debian-fips-dotnet" \
       org.opencontainers.image.description="Distroless ASP.NET Core ${DOTNET_VERSION} runtime with cryptography through the OpenSSL FIPS provider"

@@ -15,7 +15,7 @@
 # GOPROXY; images that fetch private modules over VCS should install git.
 
 ARG BASE_IMAGE=debian-fips-base:latest-dev
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the Go toolchain, so curl stays out of the final image.
@@ -24,7 +24,7 @@ FROM ${DEBIAN_IMAGE} AS go-download
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -32,8 +32,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN case "${GO_VERSION}-${TARGETARCH}" in \
-      1.27.4-amd64) sha256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 ;; \
-      1.27.4-arm64) sha256=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92 ;; \
+      1.27.5-amd64) sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;; \
+      1.27.5-arm64) sha256=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;; \
       *) echo "Unsupported GO_VERSION/TARGETARCH: ${GO_VERSION}/${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-${TARGETARCH}.tar.gz" \
@@ -46,7 +46,7 @@ RUN case "${GO_VERSION}-${TARGETARCH}" in \
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE}
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 LABEL org.opencontainers.image.title="debian-fips-go" \
       org.opencontainers.image.description="Go ${GO_VERSION} building against the FIPS 140-3 Go Cryptographic Module" \

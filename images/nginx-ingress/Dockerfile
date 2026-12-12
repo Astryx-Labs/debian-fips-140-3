@@ -23,7 +23,7 @@ ARG BASE_IMAGE=debian-fips-base:latest
 ARG BASE_DEV_IMAGE=debian-fips-base:latest-dev
 ARG BASE_TEST_IMAGE=debian-fips-base:test
 ARG GO_IMAGE=debian-fips-go:latest
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the controller source; apply the TLS policy patch.
@@ -32,7 +32,7 @@ FROM ${DEBIAN_IMAGE} AS source
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG NIC_VERSION=5.7.1
+ARG NIC_VERSION=5.8.2
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl patch \
@@ -41,7 +41,7 @@ RUN apt-get update \
 COPY images/nginx-ingress/nginx.tmpl.patch /tmp/nginx.tmpl.patch
 WORKDIR /src
 RUN case "${NIC_VERSION}" in \
-      5.7.1) sha256=18c6abcc406a2368642af56ca78255cb7ae6f6fd8025cfb835f298c2eea2dfe7 ;; \
+      5.8.2) sha256=1db7904a6f87445b0dc98a6e10063e26e0d6b7d47fdee2cc08b4d9b6dbda5951 ;; \
       *) echo "Unsupported NIC_VERSION: ${NIC_VERSION}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/src.tar.gz \
@@ -57,7 +57,7 @@ FROM ${GO_IMAGE} AS controller
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG NIC_VERSION=5.7.1
+ARG NIC_VERSION=5.8.2
 ARG TARGETARCH
 
 # GOTOOLCHAIN=local keeps the FIPS toolchain; the build fails rather than
@@ -84,8 +84,8 @@ FROM ${BASE_DEV_IMAGE} AS dev
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG NIC_VERSION=5.7.1
-ARG NGINX_VERSION=1.31.8
+ARG NIC_VERSION=5.8.2
+ARG NGINX_VERSION=1.31.11
 ARG NGINX_MODULES="nginx-module-njs nginx-module-otel nginx-module-acme nginx-module-xslt nginx-module-geoip nginx-module-image-filter"
 
 LABEL org.opencontainers.image.title="debian-fips-nginx-ingress" \
@@ -179,8 +179,8 @@ USER 101
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE} AS runtime
 
-ARG NIC_VERSION=5.7.1
-ARG NGINX_VERSION=1.31.8
+ARG NIC_VERSION=5.8.2
+ARG NGINX_VERSION=1.31.11
 
 LABEL org.opencontainers.image.title="debian-fips-nginx-ingress" \
       org.opencontainers.image.description="Distroless F5 NGINX Ingress Controller ${NIC_VERSION} (NGINX ${NGINX_VERSION}) with TLS through the OpenSSL FIPS provider" \

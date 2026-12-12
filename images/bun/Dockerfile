@@ -17,7 +17,7 @@
 ARG BASE_IMAGE=debian-fips-base:latest
 ARG BASE_DEV_IMAGE=debian-fips-base:latest-dev
 ARG BASE_TEST_IMAGE=debian-fips-base:test
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the Bun release binary.
@@ -26,7 +26,7 @@ FROM ${DEBIAN_IMAGE} AS bun-download
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -39,12 +39,12 @@ RUN case "${TARGETARCH}" in \
       *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && case "${BUN_VERSION}-${bun_arch}" in \
-      1.4.4-x64) sha256=bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c ;; \
-      1.4.4-aarch64) sha256=baa6bb36f51d6e58561e02bbea825038a9df454f673d6d776e8bbf86f8c7850e ;; \
+      1.4.5-x64) sha256=94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb ;; \
+      1.4.5-aarch64) sha256=18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84 ;; \
       *) echo "Unsupported BUN_VERSION/arch: ${BUN_VERSION}/${bun_arch}" >&2; exit 1 ;; \
     esac \
  && case "${BUN_VERSION}" in \
-      1.4.4) license_sha256=362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd ;; \
+      1.4.5) license_sha256=362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd ;; \
       *) echo "No pinned LICENSE.md checksum for BUN_VERSION ${BUN_VERSION}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/bun.zip \
@@ -70,7 +70,7 @@ RUN case "${TARGETARCH}" in \
 # ---------------------------------------------------------------------------
 FROM ${BASE_DEV_IMAGE} AS dev
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 
 LABEL org.opencontainers.image.title="debian-fipsbase-bun" \
       org.opencontainers.image.description="Bun ${BUN_VERSION} on the FIPS base image (dev variant: shell and apt). Bun's own crypto (BoringSSL) is NOT FIPS validated." \
@@ -93,7 +93,7 @@ RUN mkdir -p /out/usr/bin /out/usr/share/doc/coreutils \
 
 FROM ${BASE_IMAGE} AS runtime
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 
 LABEL org.opencontainers.image.title="debian-fipsbase-bun" \
       org.opencontainers.image.description="Distroless Bun ${BUN_VERSION} on the FIPS base image. Bun's own crypto (BoringSSL) is NOT FIPS validated." \
