@@ -40,7 +40,7 @@ variable "CACHE_ARCH" {
 }
 
 variable "DEBIAN_IMAGE" {
-  default = "debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
+  default = "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
 }
 
 # Any new value reruns the base image's apt layer. CI sets the ISO week.
@@ -55,28 +55,28 @@ variable "OPENSSL_FIPS_VERSION" {
 }
 
 variable "GO_VERSION" {
-  default = "1.27.4"
+  default = "1.27.5"
 }
 
 variable "NODE_VERSION" {
-  default = "24.22.3"
+  default = "24.24.0"
 }
 
 variable "NPM_VERSION" {
-  default = "11.21.2"
+  default = "11.21.3"
 }
 
 variable "BUN_VERSION" {
-  default = "1.4.4"
+  default = "1.4.5"
 }
 
 # .NET runtime (ASP.NET Core, distroless) and SDK (dev).
 variable "DOTNET_VERSION" {
-  default = "10.0.15"
+  default = "10.0.16"
 }
 
 variable "DOTNET_SDK_VERSION" {
-  default = "10.0.404"
+  default = "10.0.405"
 }
 
 # Java comes from Debian (openjdk-<major>-jre/jdk-headless). BC-FJA 2.1.1 is
@@ -89,11 +89,11 @@ variable "JAVA_VERSION" {
 # F5 NGINX Ingress Controller source release and the NGINX OSS version its
 # Debian image uses (nginx.org mainline packages).
 variable "NIC_VERSION" {
-  default = "5.7.1"
+  default = "5.8.2"
 }
 
 variable "NGINX_VERSION" {
-  default = "1.31.8"
+  default = "1.31.11"
 }
 
 # Python comes from Debian (security updates arrive through apt), so this is
@@ -106,7 +106,7 @@ variable "PYTHON_VERSION" {
 # rclone release binary for the backup image (update-pins bumps it), and the
 # PostgreSQL client major from Debian, which must match the servers it dumps.
 variable "RCLONE_VERSION" {
-  default = "1.76.0"
+  default = "1.76.1"
 }
 
 variable "POSTGRES_MAJOR" {

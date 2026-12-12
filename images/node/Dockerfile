@@ -16,7 +16,7 @@
 ARG BASE_IMAGE=debian-fips-base:latest
 ARG BASE_DEV_IMAGE=debian-fips-base:latest-dev
 ARG BASE_TEST_IMAGE=debian-fips-base:test
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the official Node.js release.
@@ -25,7 +25,7 @@ FROM ${DEBIAN_IMAGE} AS node-download
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG NODE_VERSION=24.22.3
+ARG NODE_VERSION=24.24.0
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -38,8 +38,8 @@ RUN case "${TARGETARCH}" in \
       *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && case "${NODE_VERSION}-${node_arch}" in \
-      24.22.3-x64) sha256=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb ;; \
-      24.22.3-arm64) sha256=6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c ;; \
+      24.24.0-x64) sha256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 ;; \
+      24.24.0-arm64) sha256=1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31 ;; \
       *) echo "Unsupported NODE_VERSION/arch: ${NODE_VERSION}/${node_arch}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/node.tar.xz \
@@ -60,10 +60,10 @@ RUN case "${TARGETARCH}" in \
 # ---------------------------------------------------------------------------
 FROM ${BASE_DEV_IMAGE} AS dev
 
-ARG NODE_VERSION=24.22.3
+ARG NODE_VERSION=24.24.0
 # The npm bundled with Node.js lags behind npm's own security fixes, so a newer
 # npm within the same major version is installed over it.
-ARG NPM_VERSION=11.21.2
+ARG NPM_VERSION=11.21.3
 
 LABEL org.opencontainers.image.title="debian-fips-node" \
       org.opencontainers.image.description="Node.js ${NODE_VERSION} running its crypto through the OpenSSL FIPS provider (dev variant: npm, shell and apt)"
@@ -95,7 +95,7 @@ COPY --from=node-download /out/share/doc/node/LICENSE /rootfs/usr/local/share/do
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE} AS runtime
 
-ARG NODE_VERSION=24.22.3
+ARG NODE_VERSION=24.24.0
 
 LABEL org.opencontainers.image.title="debian-fips-node" \
       org.opencontainers.image.description="Distroless Node.js ${NODE_VERSION} running its crypto through the OpenSSL FIPS provider"

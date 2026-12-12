@@ -31,7 +31,7 @@
 ARG BASE_IMAGE=debian-fips-base:latest
 ARG BASE_DEV_IMAGE=debian-fips-base:latest-dev
 ARG BASE_TEST_IMAGE=debian-fips-base:test
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Download and verify the rclone release binary.
@@ -42,7 +42,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Not named RCLONE_VERSION: build args are in the environment of RUN steps,
 # and rclone reads every RCLONE_* variable as a flag (--version).
-ARG RCLONE_RELEASE=1.76.0
+ARG RCLONE_RELEASE=1.76.1
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -52,12 +52,12 @@ RUN apt-get update \
 # Checksums from the release's SHA256SUMS (identical on github.com and
 # downloads.rclone.org); update-pins.sh rewrites them.
 RUN case "${RCLONE_RELEASE}-${TARGETARCH}" in \
-      1.76.0-amd64) sha256=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7 ;; \
-      1.76.0-arm64) sha256=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78 ;; \
+      1.76.1-amd64) sha256=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 ;; \
+      1.76.1-arm64) sha256=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698 ;; \
       *) echo "Unsupported RCLONE_RELEASE/arch: ${RCLONE_RELEASE}/${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && case "${RCLONE_RELEASE}" in \
-      1.76.0) license_sha256=8cd2e9e750b90a04b7d82dbbca3930c696ae0309d7c10464f90a44f45754cd04 ;; \
+      1.76.1) license_sha256=8cd2e9e750b90a04b7d82dbbca3930c696ae0309d7c10464f90a44f45754cd04 ;; \
       *) echo "No pinned COPYING checksum for RCLONE_RELEASE ${RCLONE_RELEASE}" >&2; exit 1 ;; \
     esac \
  && curl -fsSLo /tmp/rclone.zip \
@@ -118,7 +118,7 @@ RUN pgbin="/usr/lib/postgresql/${POSTGRES_MAJOR}/bin" \
 # ---------------------------------------------------------------------------
 FROM ${BASE_IMAGE} AS runtime
 
-ARG RCLONE_RELEASE=1.76.0
+ARG RCLONE_RELEASE=1.76.1
 ARG POSTGRES_MAJOR=17
 
 LABEL org.opencontainers.image.title="debian-fipsbase-backup" \
