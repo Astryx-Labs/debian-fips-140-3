@@ -44,7 +44,13 @@ set_checksum() {
 }
 
 # Retries transient failures and rate limits (curl retries 429 and 5xx).
-curl() { command curl --retry 4 --retry-delay 15 "$@"; }
+# Names the URL when a request still fails.
+curl() {
+  command curl --retry 4 --retry-delay 15 "$@" && return
+  local rc=$?
+  echo "update-pins: request failed: ${*: -1}" >&2
+  return "$rc"
+}
 
 # github_api PATH: a GitHub REST call, authenticated when GH_TOKEN is set.
 # Anonymous calls from shared Actions runners hit GitHub's rate limit.
@@ -58,12 +64,25 @@ sha256_of() { curl -fsSL "$1" | sha256sum | cut -d' ' -f1; }
 
 # --- Debian base digest -----------------------------------------------------
 current="$(grep -oE 'debian:trixie-slim@sha256:[0-9a-f]{64}' docker-bake.hcl | head -n1)"
-token="$(curl -fsSL "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/debian:pull" | jq -r .token)"
-digest="$(curl -fsSI -H "Authorization: Bearer $token" \
-  -H "Accept: application/vnd.oci.image.index.v1+json" \
-  -H "Accept: application/vnd.docker.distribution.manifest.list.v2+json" \
-  https://registry-1.docker.io/v2/library/debian/manifests/trixie-slim \
-  | awk -F': ' 'tolower($1) == "docker-content-digest" {print $2}' | tr -d '\r')"
+# manifest_digest URL [curl args]: the index digest a registry reports.
+manifest_digest() {
+  local url="$1"
+  shift
+  curl -fsSI "$@" \
+    -H "Accept: application/vnd.oci.image.index.v1+json" \
+    -H "Accept: application/vnd.docker.distribution.manifest.list.v2+json" \
+    "$url" | awk -F': ' 'tolower($1) == "docker-content-digest" {print $2}' | tr -d '\r'
+}
+# Docker Hub rate-limits anonymous requests from shared Actions runners, so
+# this asks Google's Docker Hub mirror first (same content-addressed digest)
+# and Docker Hub only if the mirror fails.
+digest="$(manifest_digest https://mirror.gcr.io/v2/library/debian/manifests/trixie-slim || true)"
+if [ -z "$digest" ]; then
+  token="$(curl -fsSL "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/debian:pull" | jq -r .token)"
+  digest="$(manifest_digest https://registry-1.docker.io/v2/library/debian/manifests/trixie-slim \
+    -H "Authorization: Bearer $token")"
+fi
+[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "update-pins: no Debian digest" >&2; exit 1; }
 latest="debian:trixie-slim@$digest"
 if [ "$current" != "$latest" ]; then
   grep -rlF "$current" docker-bake.hcl images | xargs sed -i "s|$current|$latest|g"
