@@ -48,6 +48,12 @@ jobs:
       # every release on Trivy: fixable HIGH/CRITICAL (scripts/trivy-fixable.sh).
       # Scan the tags they pull, so a finding that would block them rebuilds
       # the images here first, even when apt's security check sees nothing.
+      # Only Debian package findings (os-pkgs) rebuild: a rebuild reinstalls
+      # those. Findings in upstream binaries and jars (lang-pkgs: NIC's and
+      # rclone's Go modules, Go's stdlib, the certified bc-fips) are the same
+      # after a rebuild, so they are reported as warnings instead. update-pins
+      # picks up the upstream release that fixes them; bc-fips is a compliance
+      # decision.
       # debian-fipsbase-backup has no -dev variant for the apt check above
       # (its PostgreSQL client packages aren't in the base), so Trivy is what
       # catches a Debian fix for it.
@@ -56,19 +62,28 @@ jobs:
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           found=""
+          upstream=""
           for ref in debian-fipsbase-bun:latest debian-fipsbase-bun:latest-dev \
                      debian-fips-base:latest debian-fips-node:latest debian-fips-python:latest \
-                     debian-fips-dotnet:latest debian-fips-java:latest debian-fips-nginx-ingress:latest \
-                     debian-fipsbase-backup:latest; do
+                     debian-fips-dotnet:latest debian-fips-java:latest debian-fips-go:latest \
+                     debian-fips-nginx-ingress:latest debian-fipsbase-backup:latest; do
             image="ghcr.io/$owner/$ref"
             docker buildx imagetools inspect "$image" >/dev/null 2>&1 || { echo "$image: not published"; continue; }
-            hits="$(scripts/trivy-fixable.sh "$image" | paste -sd',' -)"
-            echo "$image: ${hits:-none}"
-            [ -z "$hits" ] || found="$found $ref: $hits;"
+            out="$(TRIVY_SHOW_CLASS=1 scripts/trivy-fixable.sh "$image")"
+            os="$({ grep '^os-pkgs ' <<<"$out" || true; } | cut -d' ' -f2- | paste -sd',' -)"
+            lang="$({ grep -v '^os-pkgs ' <<<"$out" || true; } | cut -d' ' -f2- | paste -sd',' -)"
+            echo "$image: debian=${os:-none} upstream=${lang:-none}"
+            [ -z "$os" ] || found="$found $ref: $os;"
+            if [ -n "$lang" ]; then
+              upstream="$upstream $ref: $lang;"
+              echo "::warning title=$ref needs an upstream fix::$lang"
+            fi
           done
           {
-            echo "### Fixable HIGH/CRITICAL (Trivy)"
+            echo "### Fixable HIGH/CRITICAL in Debian packages (Trivy; rebuilds)"
             echo "${found:-none}"
+            echo "### Fixable HIGH/CRITICAL in upstream binaries (Trivy; a rebuild won't fix these)"
+            echo "${upstream:-none}"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "found=$found" >> "$GITHUB_OUTPUT"
 
