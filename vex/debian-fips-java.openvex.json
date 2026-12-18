@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/Astryx-Labs/debian-fips-140-3/vex/debian-fips-java.openvex.json",
   "author": "debian-fips-140-3 maintainers",
-  "timestamp": "2026-09-25T00:00:00Z",
-  "version": 1,
+  "timestamp": "2026-12-18T00:00:00Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -23,8 +23,8 @@
         }
       ],
       "status": "affected",
-      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, don't rely on X.509 name constraints alone to restrict what a constrained CA can issue for; also pin or allow-list the expected certificates or issuers where that matters.",
-      "timestamp": "2026-09-25T00:00:00Z"
+      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. CMVP status rechecked 2026-12-18: certificate #4943 (sunset 1/16/2030, last updated 11/10/2026) still lists only 2.1.1, and #4743 lists only 2.0.0; two BC-FJA submissions are in Comment Resolution on the Modules In Process list. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, don't rely on X.509 name constraints alone to restrict what a constrained CA can issue for; also pin or allow-list the expected certificates or issuers where that matters.",
+      "timestamp": "2026-12-18T00:00:00Z"
     },
     {
       "vulnerability": {
@@ -44,8 +44,8 @@
         }
       ],
       "status": "affected",
-      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. The unbounded retry only occurs when the CPU's hardware entropy instructions keep failing, which indicates faulty hardware; monitor for stalled entropy reads.",
-      "timestamp": "2026-09-25T00:00:00Z"
+      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. CMVP status rechecked 2026-12-18: certificate #4943 (sunset 1/16/2030, last updated 11/10/2026) still lists only 2.1.1, and #4743 lists only 2.0.0; two BC-FJA submissions are in Comment Resolution on the Modules In Process list. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. The unbounded retry only occurs when the CPU's hardware entropy instructions keep failing, which indicates faulty hardware; monitor for stalled entropy reads.",
+      "timestamp": "2026-12-18T00:00:00Z"
     },
     {
       "vulnerability": {
@@ -65,8 +65,8 @@
         }
       ],
       "status": "affected",
-      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, limit the size of untrusted ASN.1 input (certificates, CMS messages) before parsing it, and apply request size and time limits.",
-      "timestamp": "2026-09-25T00:00:00Z"
+      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. CMVP status rechecked 2026-12-18: certificate #4943 (sunset 1/16/2030, last updated 11/10/2026) still lists only 2.1.1, and #4743 lists only 2.0.0; two BC-FJA submissions are in Comment Resolution on the Modules In Process list. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, limit the size of untrusted ASN.1 input (certificates, CMS messages) before parsing it, and apply request size and time limits.",
+      "timestamp": "2026-12-18T00:00:00Z"
     },
     {
       "vulnerability": {
@@ -86,8 +86,8 @@
         }
       ],
       "status": "affected",
-      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, keep sensitive key material in as few long-lived objects as possible, and treat process memory of these containers as sensitive (no core dumps; restrict debugging access).",
-      "timestamp": "2026-09-25T00:00:00Z"
+      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. CMVP status rechecked 2026-12-18: certificate #4943 (sunset 1/16/2030, last updated 11/10/2026) still lists only 2.1.1, and #4743 lists only 2.0.0; two BC-FJA submissions are in Comment Resolution on the Modules In Process list. The fix is in bc-fips 2.1.3, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, keep sensitive key material in as few long-lived objects as possible, and treat process memory of these containers as sensitive (no core dumps; restrict debugging access).",
+      "timestamp": "2026-12-18T00:00:00Z"
     },
     {
       "vulnerability": {
@@ -107,8 +107,8 @@
         }
       ],
       "status": "affected",
-      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. The fix is in bc-fips 2.1.2, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, limit the size of untrusted input and apply request size and time limits.",
-      "timestamp": "2026-09-25T00:00:00Z"
+      "action_statement": "bc-fips stays at 2.1.1, the only version CMVP certificate #4943 validates. CMVP status rechecked 2026-12-18: certificate #4943 (sunset 1/16/2030, last updated 11/10/2026) still lists only 2.1.1, and #4743 lists only 2.0.0; two BC-FJA submissions are in Comment Resolution on the Modules In Process list. The fix is in bc-fips 2.1.2, which is not validated; moving to it would mean running an unvalidated module. The image will move to a validated release containing the fix once CMVP lists one. Until then, limit the size of untrusted input and apply request size and time limits.",
+      "timestamp": "2026-12-18T00:00:00Z"
     }
   ]
 }
