@@ -23,7 +23,7 @@
 #          SLH-DSA and the hybrid ML-KEM TLS groups.
 
 # Pinned by multi-arch index digest so the assessed base is reproducible.
-ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG OPENSSL_FIPS_VERSION=3.5.9
 # CMVP certificate number for the provider, or "in-process", recorded as an
 # image label. docker-bake.hcl sets it from OPENSSL_FIPS_VERSION; the build
